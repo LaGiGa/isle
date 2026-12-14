@@ -402,6 +402,12 @@ impl VoiceView {
         self.changed();
     }
 
+    /// Listening: the edge lights to `level` (0 to 1), as a word heard does.
+    pub fn heard_level(&mut self, level: f64) {
+        self.mic_target = level.clamp(0.0, 1.0);
+        self.changed();
+    }
+
     /// A key typed: the edge lights a little, as a syllable does.
     pub fn typed(&mut self) {
         self.mic_target = KEY_LEVEL;
@@ -571,7 +577,7 @@ impl VoiceView {
                 .map(|l| l.iter().map(|r| r.text.as_str()).collect::<String>())
                 .collect::<Vec<_>>()
                 .join("\n"),
-            None => words.to_owned(),
+            None => crate::i18n::tr(words).into_owned(),
         };
         let wide: Vec<u16> = text.encode_utf16().collect();
         let width = width.max(1.0);

@@ -15,6 +15,8 @@ mod codex;
 mod context;
 mod engine;
 pub(super) mod models;
+mod speech;
+pub(super) use speech::{MESSAGE as SPEECH_MESSAGE, TALK_HOTKEY};
 
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -185,6 +187,10 @@ pub struct Service {
     asked: String,
     /// A request asked before the AIs were looked for: asked once they are (`LOOKED`).
     waiting: Option<String>,
+    /// Listening to what is said (the talk shortcut), until it is heard.
+    listening: Option<Arc<speech::Listening>>,
+    /// Whether the talk shortcut is registered.
+    talk_shortcut: bool,
 }
 
 impl Service {
@@ -224,6 +230,8 @@ impl Service {
             sent: None,
             asked: String::new(),
             waiting: None,
+            listening: None,
+            talk_shortcut: false,
         }
     }
 
@@ -699,6 +707,12 @@ impl App {
             }
             self.assistant.shortcut = false;
         }
+        if self.assistant.talk_shortcut {
+            unsafe {
+                let _ = UnregisterHotKey(Some(self.island.hwnd), TALK_HOTKEY as i32);
+            }
+            self.assistant.talk_shortcut = false;
+        }
     }
 
     /// The shortcut, registered with Windows as Settings has it (none while the assistant is off).
@@ -713,6 +727,17 @@ impl App {
                 RegisterHotKey(
                     Some(self.island.hwnd),
                     HOTKEY as i32,
+                    HOT_KEY_MODIFIERS(modifiers) | MOD_NOREPEAT,
+                    key,
+                )
+            }
+            .is_ok();
+        }
+        if let Some((modifiers, key)) = crate::voice::shortcut(&self.settings.voice_talk_shortcut) {
+            self.assistant.talk_shortcut = unsafe {
+                RegisterHotKey(
+                    Some(self.island.hwnd),
+                    TALK_HOTKEY as i32,
                     HOT_KEY_MODIFIERS(modifiers) | MOD_NOREPEAT,
                     key,
                 )

@@ -296,7 +296,7 @@ pub struct SettingsWindow {
     mica: bool,
     /// What the assistant's tiles are drawn with, as the island draws it.
     icons: Icons,
-    texts: Texts,
+    pub(super) texts: Texts,
     targets: RefCell<Vec<(Rect, Action)>>,
     hovers: RefCell<crate::motion::Hovers>,
 }
@@ -331,9 +331,11 @@ fn row_icon(key: Key) -> (&'static str, bool) {
         Key::AgentCodex => ("isle-openai", true),
         Key::Look => symbolic("isle-image"),
         Key::GlassTint | Key::TopBar => symbolic("isle-sun-symbolic"),
-        Key::Shape | Key::IslandMonitor | Key::ReserveTop | Key::SplitPills => {
-            symbolic("isle-display-symbolic")
-        }
+        Key::Shape
+        | Key::IslandMonitor
+        | Key::IslandDisplay
+        | Key::ReserveTop
+        | Key::SplitPills => symbolic("isle-display-symbolic"),
         Key::UseSelection => symbolic("isle-text"),
         Key::ClockFormat
         | Key::ClockSeconds
@@ -355,6 +357,10 @@ fn row_icon(key: Key) -> (&'static str, bool) {
             symbolic("isle-video-symbolic")
         }
         Key::PageShortcut(_) | Key::VoiceShortcut => symbolic("isle-keyboard-symbolic"),
+        Key::VoiceTalkShortcut => symbolic("isle-mic-symbolic"),
+        Key::Language => symbolic("isle-globe"),
+        Key::CalendarLink(_) => symbolic("isle-calendar"),
+        Key::AddCalendarLink => symbolic("isle-plus-symbolic"),
         Key::CheckUpdates => symbolic("isle-globe"),
         Key::WorldClocks => symbolic("isle-globe"),
         Key::PrivacyIndicators => symbolic("isle-mic-symbolic"),
@@ -1245,7 +1251,10 @@ impl SettingsWindow {
                     }
                     // Buttons that only change a setting: done at once.
                     (Control::Button(_), _)
-                        if matches!(key, Key::ResetPageOrder | Key::IgnoredApp(_)) =>
+                        if matches!(
+                            key,
+                            Key::ResetPageOrder | Key::IgnoredApp(_) | Key::CalendarLink(_)
+                        ) =>
                     {
                         Asked::Settings(panel::set(settings, key, Value::On(true)))
                     }
@@ -1532,6 +1541,7 @@ impl SettingsWindow {
         };
         // Another of Isle's own already.
         let mine = (key != Key::VoiceShortcut && settings.voice_shortcut == name)
+            || (key != Key::VoiceTalkShortcut && settings.voice_talk_shortcut == name)
             || settings.shortcuts.iter().any(|(page, text)| {
                 *text == name && !matches!(key, Key::PageShortcut(p) if p == page)
             });
@@ -2575,11 +2585,11 @@ const ABOUT: [(&str, Option<&str>); 4] = [
     ),
     (
         "Source code on GitHub",
-        Some("https://github.com/zickrian/isle"),
+        Some("https://github.com/LaGiGa/isle"),
     ),
     (
         "Report a problem",
-        Some("https://github.com/zickrian/isle/issues"),
+        Some("https://github.com/LaGiGa/isle/issues"),
     ),
 ];
 

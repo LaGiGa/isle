@@ -193,6 +193,27 @@ impl App {
     }
 }
 
+/// The `nth` display from the left (1 the leftmost; by the left edge, then the top), if there are that many.
+pub(super) fn monitor_from_left(nth: usize) -> Option<HMONITOR> {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITORINFO};
+    let mut placed: Vec<(i32, i32, HMONITOR)> = monitors()
+        .into_iter()
+        .filter_map(|monitor| {
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            unsafe { GetMonitorInfoW(monitor, &mut info) }
+                .as_bool()
+                .then_some((info.rcMonitor.left, info.rcMonitor.top, monitor))
+        })
+        .collect();
+    placed.sort_by_key(|&(left, top, _)| (left, top));
+    placed
+        .get(nth.checked_sub(1)?)
+        .map(|&(_, _, monitor)| monitor)
+}
+
 /// The displays, as Windows lists them.
 fn monitors() -> Vec<HMONITOR> {
     unsafe extern "system" fn each(monitor: HMONITOR, _: HDC, _: *mut RECT, list: LPARAM) -> BOOL {

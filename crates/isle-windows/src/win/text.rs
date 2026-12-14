@@ -310,7 +310,7 @@ impl Texts {
     /// `words` in `style` on one line, laid out now and not kept: a field's words, new with each key.
     pub fn unkept(&self, graphics: &Graphics, words: &str, style: Style) -> Result<Text> {
         let format = self.format(graphics, style)?;
-        Text::new(graphics, words, &format, tracking(style) * self.scale)
+        Text::raw(graphics, words, &format, tracking(style) * self.scale)
     }
 
     /// `words` in `style`, wrapped to `width` pixels on at most `lines` lines, the last ending in "…" when there is
@@ -439,6 +439,7 @@ fn wrap(
         DWRITE_TRIMMING_GRANULARITY_WORD, DWRITE_WORD_WRAPPING_EMERGENCY_BREAK, IDWriteTextLayout1,
     };
     use windows::core::Interface;
+    let words = crate::i18n::tr(words);
     let wide: Vec<u16> = words.encode_utf16().collect();
     unsafe {
         let layout: IDWriteTextLayout1 = graphics

@@ -132,6 +132,13 @@ pub enum Key {
     AutoHideDelay,
     SmallTab,
     IslandMonitor,
+    /// On the main display: which one (Windows' main, or the nth from the left).
+    IslandDisplay,
+    /// The language of Isle's words.
+    Language,
+    /// An online calendar's Remove button, by its place; and the button that adds the link copied.
+    CalendarLink(usize),
+    AddCalendarLink,
     AlertsOverFullscreen,
     RevealInFullscreen,
     TrackPeek,
@@ -194,6 +201,8 @@ pub enum Key {
     /// The assistant (GNOME's Assistant page).
     VoiceAssistant,
     VoiceShortcut,
+    /// The shortcut that opens the assistant listening.
+    VoiceTalkShortcut,
     VoiceProvider,
     /// The model of the AI picked (Claude's when Automatic).
     VoiceModel,
@@ -225,6 +234,8 @@ pub struct Notes {
     pub chat: bool,
     pub agents_found: [bool; 2],
     pub agents_refused: [Option<String>; 2],
+    /// What the online calendars' Paste last came to (no link copied, already there, added).
+    pub calendar_note: Option<&'static str>,
 }
 
 static NOTES: std::sync::Mutex<Option<Notes>> = std::sync::Mutex::new(None);
@@ -604,6 +615,12 @@ fn assistant(settings: &Settings) -> Vec<Group> {
                     control: Control::Recorder,
                 },
                 Row {
+                    key: Key::VoiceTalkShortcut,
+                    title: "Talk shortcut",
+                    subtitle: "Opens the assistant listening; it asks when you stop talking",
+                    control: Control::Recorder,
+                },
+                Row {
                     key: Key::VoiceProvider,
                     title: "AI to answer",
                     subtitle: if offered.len() > 1 {
@@ -682,6 +699,53 @@ fn assistant(settings: &Settings) -> Vec<Group> {
             rows: notes,
         },
     ]
+}
+
+/// The languages Settings offers, as `Settings::language` keeps them.
+const LANGUAGE_NAMES: [&str; 3] = [
+    "Automatic (Windows language)",
+    "Portugu\u{ea}s (Brasil)",
+    "English",
+];
+const LANGUAGE_CODES: [&str; 3] = ["", "pt-BR", "en"];
+
+/// The displays Settings offers for the island on the main display.
+const DISPLAY_NAMES: [&str; 5] = [
+    "Windows\u{2019} main display",
+    "Display 1 (left)",
+    "Display 2",
+    "Display 3",
+    "Display 4",
+];
+
+/// The online calendars (their iCal links), each with a way off the list, and the button that adds the link
+/// copied.
+fn online_calendars(settings: &Settings) -> Group {
+    let mut rows: Vec<Row> = settings
+        .calendar_links
+        .iter()
+        .enumerate()
+        .map(|(place, link)| Row {
+            key: Key::CalendarLink(place),
+            title: kept(&crate::ics::link_name(link)),
+            subtitle: "Read every 15 minutes; its events show beside Isle\u{2019}s own",
+            control: Control::Button("Remove"),
+        })
+        .collect();
+    if rows.len() < crate::settings::MOST_CALENDAR_LINKS {
+        rows.push(Row {
+            key: Key::AddCalendarLink,
+            title: "Add a calendar link",
+            subtitle: notes().calendar_note.unwrap_or(
+                "Copy its iCal link (Google: Secret address in iCal format), then Paste",
+            ),
+            control: Control::Button("Paste"),
+        });
+    }
+    Group {
+        title: "Online calendars",
+        rows,
+    }
 }
 
 /// The clipboard's groups (prefs.js's Clipboard and "Never Keep Copies From"): the history and its clearing, then
@@ -763,7 +827,7 @@ fn about(settings: &Settings) -> Vec<Group> {
                 key: Key::BugReport,
                 title: "Copy a bug report",
                 subtitle: if notes.report_copied {
-                    "Copied: paste it in a new issue at github.com/zickrian/isle/issues"
+                    "Copied: paste it in a new issue at github.com/LaGiGa/isle/issues"
                 } else {
                     "Versions, displays, settings, recent errors; nothing personal"
                 },
@@ -915,6 +979,23 @@ pub enum Value {
 /// The groups of `section`, as they are with `settings` (glass's tint only while the island is glass).
 pub fn groups(section: Section, settings: &Settings) -> Vec<Group> {
     let mut groups = listed(section, settings);
+    if section == Section::Island {
+        groups.insert(
+            0,
+            Group {
+                title: "Language",
+                rows: vec![Row {
+                    key: Key::Language,
+                    title: "Language",
+                    subtitle: "The language of Isle\u{2019}s words",
+                    control: Control::Choice(&LANGUAGE_NAMES),
+                }],
+            },
+        );
+    }
+    if section == Section::Calendar {
+        groups.insert(1, online_calendars(settings));
+    }
     // The clipboard's groups after the Pages' shortcuts.
     if section == Section::Pages {
         let at = groups.len().min(2);
@@ -1034,6 +1115,14 @@ fn listed(section: Section, settings: &Settings) -> Vec<Group> {
                     Tiles::Display,
                 ),
             });
+            if settings.island_monitor == Monitor::Primary {
+                behaviour.push(Row {
+                    key: Key::IslandDisplay,
+                    title: "Which display",
+                    subtitle: "Keep the island on one display, numbered from the left",
+                    control: Control::Choice(&DISPLAY_NAMES),
+                });
+            }
             behaviour.push(Row {
                 key: Key::HideInFullscreen,
                 title: "Hide in full screen",
@@ -1704,6 +1793,13 @@ pub fn value(key: Key, settings: &Settings, starts_with_windows: bool) -> Value 
         Key::TallNotifications => Value::On(settings.tall_notifications),
         Key::TallNotificationsFit => Value::On(settings.tall_notifications_fit),
         Key::HomeCard(name) => Value::On(settings.home_cards.iter().any(|page| page == name)),
+        Key::IslandDisplay => Value::Chosen(usize::from(settings.island_display.min(4))),
+        Key::Language => Value::Chosen(
+            LANGUAGE_CODES
+                .iter()
+                .position(|code| code.eq_ignore_ascii_case(&settings.language))
+                .unwrap_or(0),
+        ),
         Key::IslandMonitor => Value::Chosen(match settings.island_monitor {
             Monitor::Primary => 0,
             Monitor::Active => 1,
@@ -1736,6 +1832,8 @@ pub fn value(key: Key, settings: &Settings, starts_with_windows: bool) -> Value 
         | Key::ClearClipboard
         | Key::IgnoredApp(_)
         | Key::AddIgnoredApp
+        | Key::CalendarLink(_)
+        | Key::AddCalendarLink
         | Key::ClearChat
         | Key::AboutAi(_)
         | Key::HomeCardsNote
@@ -1779,6 +1877,7 @@ pub fn value(key: Key, settings: &Settings, starts_with_windows: bool) -> Value 
         Key::AgentCodex => Value::On(settings.agent_alerts_codex),
         Key::VoiceAssistant => Value::On(settings.voice_assistant),
         Key::VoiceShortcut => Value::Shortcut(settings.voice_shortcut.clone()),
+        Key::VoiceTalkShortcut => Value::Shortcut(settings.voice_talk_shortcut.clone()),
         Key::VoiceProvider => Value::Chosen(place(
             &offered_providers(&installed_ids(), &settings.voice_provider),
             &settings.voice_provider,
@@ -1824,6 +1923,15 @@ pub fn set(settings: &Settings, key: Key, value: Value) -> Settings {
             if place < next.clipboard_ignored_apps.len() {
                 next.clipboard_ignored_apps.remove(place);
             }
+        }
+        (Key::CalendarLink(place), _) => {
+            if place < next.calendar_links.len() {
+                next.calendar_links.remove(place);
+            }
+        }
+        (Key::IslandDisplay, Value::Chosen(i)) => next.island_display = i.min(4) as u8,
+        (Key::Language, Value::Chosen(i)) => {
+            next.language = LANGUAGE_CODES[i.min(LANGUAGE_CODES.len() - 1)].to_owned()
         }
         (Key::Look, Value::Chosen(i)) => next.look = if i == 1 { Look::Glass } else { Look::Black },
         (Key::GlassTint, Value::Level(level)) => next.glass_tint = level.min(100),
@@ -1946,6 +2054,7 @@ pub fn set(settings: &Settings, key: Key, value: Value) -> Settings {
         (Key::AgentCodex, Value::On(on)) => next.agent_alerts_codex = on,
         (Key::VoiceAssistant, Value::On(on)) => next.voice_assistant = on,
         (Key::VoiceShortcut, Value::Shortcut(text)) => next.voice_shortcut = text,
+        (Key::VoiceTalkShortcut, Value::Shortcut(text)) => next.voice_talk_shortcut = text,
         (Key::VoiceProvider, Value::Chosen(i)) => {
             let offered = offered_providers(&installed_ids(), &settings.voice_provider);
             next.voice_provider = offered[i.min(offered.len() - 1)].0.into()
@@ -2763,10 +2872,27 @@ mod tests {
             clock_format: ClockFormat::Twelve,
             ..Settings::default()
         };
+        let portuguese = std::env::var("ISLE_TEST_PT").is_ok();
+        if portuguese {
+            crate::i18n::choose("pt-BR", "");
+        }
+        let mut long = Vec::new();
         for settings in [Settings::default(), shown] {
             for section in SECTIONS {
                 for group in groups(section, &settings) {
                     for row in &group.rows {
+                        if portuguese {
+                            let words = crate::i18n::tr(row.subtitle);
+                            if words.chars().count() > most(&row.control) {
+                                long.push(format!(
+                                    "{} > {}: {}",
+                                    words.chars().count(),
+                                    most(&row.control),
+                                    words
+                                ));
+                            }
+                            continue;
+                        }
                         let length = row.subtitle.chars().count();
                         assert!(
                             length <= most(&row.control),
@@ -2778,5 +2904,8 @@ mod tests {
                 }
             }
         }
+        long.sort();
+        long.dedup();
+        assert!(long.is_empty(), "{}", long.join("\n"));
     }
 }

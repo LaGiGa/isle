@@ -38,30 +38,6 @@ pub const START_GRACE_MS: i64 = 60_000;
 /// say "now" (START_ALERT_GAP_MS).
 pub const START_ALERT_GAP_MS: i64 = 30_000;
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const WEEKDAYS: [&str; 7] = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-];
-
 /// A day of the calendar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Day {
@@ -190,13 +166,13 @@ pub fn civil(at: Wall) -> (Day, u32, u32, u32, u32) {
 
 /// The month as its header names it: "NOVEMBER" (calendar.js's `%OB`, upper case).
 pub fn month_title(month: u32) -> String {
-    MONTHS[(month as usize + 11) % 12].to_uppercase()
+    crate::i18n::month((month as usize + 11) % 12).to_uppercase()
 }
 
 /// The weekdays' letters over the grid, from the week's first day: a letter each, unless that says too little,
 /// then two (calendar.js's `_buildMonth`).
 pub fn weekday_letters(week_start: u32) -> [String; 7] {
-    let names: [&str; 7] = std::array::from_fn(|i| WEEKDAYS[(week_start as usize + i) % 7]);
+    let names: [&str; 7] = std::array::from_fn(|i| crate::i18n::weekday(week_start as usize + i));
     let initials = names.map(|name| name.chars().take(1).collect::<String>().to_uppercase());
     let distinct: HashSet<&String> = initials.iter().collect();
     if distinct.len() < 4 {
@@ -759,8 +735,8 @@ pub fn upcoming<'a, 'b>(events: &'b [Listed<'a>], now: Wall, most: usize) -> Vec
 #[cfg(test)]
 pub fn home_day(day: Day) -> (String, String) {
     (
-        WEEKDAYS[day.weekday() as usize % 7].to_owned(),
-        format!("{} {}", day.day, MONTHS[(day.month as usize + 11) % 12]),
+        crate::i18n::weekday(day.weekday() as usize).to_owned(),
+        crate::i18n::day_month(day.day, (day.month as usize + 11) % 12),
     )
 }
 
@@ -772,15 +748,14 @@ pub fn ended(event: &Listed, now: Wall) -> bool {
 /// The day over its events: "Today, 26 November", "Thursday, 3 December" (`_renderDayHeader`).
 pub fn day_title(day: Day, today: Day) -> String {
     let name = match day.number() - today.number() {
-        -1 => "Yesterday",
-        0 => "Today",
-        1 => "Tomorrow",
-        _ => WEEKDAYS[day.weekday() as usize],
+        -1 => crate::i18n::tr_static("Yesterday"),
+        0 => crate::i18n::tr_static("Today"),
+        1 => crate::i18n::tr_static("Tomorrow"),
+        _ => crate::i18n::weekday(day.weekday() as usize),
     };
     format!(
-        "{name}, {} {}",
-        day.day,
-        MONTHS[(day.month as usize + 11) % 12]
+        "{name}, {}",
+        crate::i18n::day_month(day.day, (day.month as usize + 11) % 12)
     )
 }
 

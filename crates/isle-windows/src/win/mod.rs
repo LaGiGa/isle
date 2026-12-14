@@ -420,6 +420,7 @@ unsafe fn start() -> windows::core::Result<App> {
     theme::menus_follow_windows();
     let settings_path = settings_path();
     let (settings, settings_writable) = Settings::load(&settings_path);
+    crate::i18n::choose(&settings.language, &system_language());
     if !settings_writable {
         crate::report::trouble(
             "The settings couldn\u{2019}t be read; they are not saved until Isle starts again",
@@ -1172,6 +1173,10 @@ impl App {
                 self.assistant_message(wparam.0);
                 done
             }
+            assistant::SPEECH_MESSAGE => {
+                self.speech_message();
+                done
+            }
             assistant::models::MESSAGE => {
                 self.models_message();
                 done
@@ -1193,6 +1198,10 @@ impl App {
             }
             WM_HOTKEY if wparam.0 == assistant::HOTKEY => {
                 self.assistant_hotkey();
+                done
+            }
+            WM_HOTKEY if wparam.0 == assistant::TALK_HOTKEY => {
+                self.assistant_talk();
                 done
             }
             WM_KEYDOWN | WM_CHAR => {
@@ -2228,9 +2237,29 @@ impl App {
             &self.settings.bot_glow,
             &self.settings.voice_shortcut,
         );
-        let shortcut = (&next.voice_shortcut, next.voice_assistant)
-            != (&self.settings.voice_shortcut, self.settings.voice_assistant);
+        let shortcut = (
+            &next.voice_shortcut,
+            &next.voice_talk_shortcut,
+            next.voice_assistant,
+        ) != (
+            &self.settings.voice_shortcut,
+            &self.settings.voice_talk_shortcut,
+            self.settings.voice_assistant,
+        );
+        let language = next.language != self.settings.language;
+        let links = next.calendar_links != self.settings.calendar_links;
         let before = std::mem::replace(&mut self.settings, next);
+        if language {
+            // Every word laid out again, in the language picked now.
+            crate::i18n::choose(&self.settings.language, &system_language());
+            self.island.texts.trim();
+            if let Some(window) = self.settings_window.as_ref() {
+                window.texts.trim();
+            }
+        }
+        if links {
+            self.calendar_links();
+        }
         self.island.notifications.muted = self.settings.notifications_muted;
         if bot {
             self.island.voice.set_look(&self.settings);
@@ -2679,4 +2708,23 @@ fn twelve_hour(settings: &Settings) -> bool {
 /// %APPDATA%\Isle\settings.json.
 fn settings_path() -> PathBuf {
     paths::roaming().join("settings.json")
+}
+
+/// Windows' language for the user ("pt-BR"): its display language, else its regional format.
+pub(crate) fn system_language() -> String {
+    use windows::Win32::Globalization::{GetUserDefaultLocaleName, GetUserDefaultUILanguage};
+    // Portuguese is primary language 0x16, whatever its country.
+    let ui = unsafe { GetUserDefaultUILanguage() };
+    if ui & 0x3ff == 0x16 {
+        return "pt-BR".to_owned();
+    }
+    let mut name = [0u16; 85];
+    let length = unsafe { GetUserDefaultLocaleName(&mut name) };
+    if length > 1 {
+        let locale = String::from_utf16_lossy(&name[..length as usize - 1]);
+        if locale.to_ascii_lowercase().starts_with("pt") {
+            return locale;
+        }
+    }
+    "en-US".to_owned()
 }

@@ -60,8 +60,8 @@ use crate::updating::{self, UpdateNote, Updating, Why};
 /// `NOTE` as its wparam, only what Settings says of it changed (a look began or ended).
 pub const UPDATE_MESSAGE: u32 = WM_APP + 5;
 pub const NOTE: usize = 1;
-const RELEASES: &str = "https://api.github.com/repos/zickrian/isle/releases?per_page=30";
-const DOWNLOAD: &str = "https://github.com/zickrian/isle/releases/download";
+const RELEASES: &str = "https://api.github.com/repos/LaGiGa/isle/releases?per_page=30";
+const DOWNLOAD: &str = "https://github.com/LaGiGa/isle/releases/download";
 const AGENT: &str = concat!("Isle/", env!("CARGO_PKG_VERSION"));
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// How long the list of releases and the checksum may take; how long the download may go without a byte (asleep,

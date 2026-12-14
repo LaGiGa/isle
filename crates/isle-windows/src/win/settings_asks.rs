@@ -35,6 +35,7 @@ pub(super) fn press(key: Key) {
             });
         }
         Key::AddIgnoredApp => add_ignored(owner),
+        Key::AddCalendarLink => add_calendar_link(),
         Key::BotColor | Key::BotGlow => own_colour(owner, key),
         Key::Update => {
             with_app(App::settings_update);
@@ -255,4 +256,31 @@ impl App {
         panel::note(|notes| notes.report_copied = true);
         self.draw_settings();
     }
+}
+
+/// "Paste": the link copied goes on the list of online calendars, read at once; or why not, under the button.
+fn add_calendar_link() {
+    let copied = super::selection::clipboard_text();
+    let link = copied.trim().to_owned();
+    with_app(|app| {
+        let note = if !crate::ics::link_ok(&link) {
+            "No calendar link copied: copy one starting with https://"
+        } else if app
+            .settings
+            .calendar_links
+            .iter()
+            .any(|have| have.trim() == link)
+        {
+            "That calendar link is already added"
+        } else {
+            let mut next = app.settings.clone();
+            next.calendar_links.push(link.clone());
+            next.calendar_links
+                .truncate(crate::settings::MOST_CALENDAR_LINKS);
+            app.adopt(next);
+            "Calendar added"
+        };
+        panel::note(|notes| notes.calendar_note = Some(note));
+        app.draw_settings();
+    });
 }

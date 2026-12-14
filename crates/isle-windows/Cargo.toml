@@ -17,6 +17,8 @@ isle-assistant.workspace = true
 isle-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Online calendars' times (src/ics.rs): their zones, from jiff's own copy of the time zone database.
+jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 # Phone sharing is isled's server (src/share): the same request parser, constant-time comparison, ids and QR code.
 httparse.workspace = true
 md5.workspace = true
@@ -33,6 +35,9 @@ windows-collections = "0.101"
 windows = { version = "0.101", features = [
     "ApplicationModel",
     "ApplicationModel_Appointments",
+    # The assistant's talk shortcut: Windows' own speech recognition, in a language of its own.
+    "Globalization",
+    "Media_SpeechRecognition",
     "Devices_Bluetooth",
     "Devices_Enumeration",
     "Devices_Power",

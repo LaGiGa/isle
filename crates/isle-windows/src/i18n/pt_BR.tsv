@@ -1,0 +1,800 @@
+# Isle em português do Brasil.
+# Cada linha: o texto em inglês, uma tabulação, e a tradução.
+# {} marca um trecho que muda (um número, um nome); na tradução, {} os põe na mesma ordem,
+# ou {1}, {2}… para mudar a ordem. Linhas que começam com # são comentários.
+#
+# ===== Configurações: seções e grupos =====
+Island	Ilha
+Calendar	Calendário
+Pages	Páginas
+Alerts	Alertas
+AI Usage	Uso de IA
+Assistant	Assistente
+About	Sobre
+Language	Idioma
+Isle Settings	Configurações do Isle
+Settings	Configurações
+Settings…	Configurações…
+Version 	Versão
+ for Windows	 para Windows
+Free and open source, under the GNU General Public License	Livre e de código aberto, sob a Licença Pública Geral GNU
+Source code on GitHub	Código-fonte no GitHub
+Report a problem	Relatar um problema
+# ===== Configurações: Ilha =====
+Black, or glass that shows what is behind it, blurred	Preta, ou de vidro que mostra o que está atrás, desfocado
+Black	Preta
+Glass	Vidro
+See-through glass	Vidro transparente
+The island blends into the bar	A ilha se mistura à barra
+From clear glass to dark smoked glass	Do vidro claro ao vidro fumê escuro
+Clear	Claro
+Dark	Escuro
+{}% black	{}% preto
+Joined to the top of the screen, or floating free	Presa ao topo da tela, ou flutuando
+Notch	Entalhe
+Pill	Pílula
+Split pills	Pílulas separadas
+Show each activity in its own pill, up to three	Mostra cada atividade na sua própria pílula, até três
+Capture button	Botão de captura
+A button in the open island to take a screenshot	Um botão na ilha aberta para tirar print da tela
+Icon-only tabs	Abas só com ícones
+Tabs show their icons only, for a clean, simple island	As abas mostram só os ícones, para uma ilha limpa e simples
+Open on hover	Abrir ao passar o mouse
+Rest the pointer on the island to open it; a click always does	Pare o ponteiro sobre a ilha para abri-la; um clique sempre abre
+Hover delay	Tempo para abrir
+How long the pointer rests before the island opens	Quanto tempo o ponteiro fica parado antes de a ilha abrir
+Switch tabs on hover	Trocar de aba ao passar o mouse
+Rest the pointer on a tab to turn to its page	Pare o ponteiro sobre uma aba para ir à página dela
+Windows and the island	Janelas e a ilha
+Its own space: windows stay below the island, as below a notch	Espaço próprio: as janelas ficam abaixo da ilha, como abaixo de um entalhe
+Over windows	Sobre as janelas
+Its own space	Espaço próprio
+Top bar	Barra superior
+Auto-hide	Ocultar automaticamente
+Hide the closed island; point at its place to bring it back	Esconde a ilha fechada; aponte para o lugar dela para trazê-la de volta
+Always	Sempre
+Window at the top	Janela no topo
+Hide after	Esconder após
+How long the closed island waits with the pointer away	Quanto tempo a ilha fechada espera com o ponteiro longe
+Small tab	Abinha
+Leave a small tab at the top when the island hides	Deixa uma abinha no topo quando a ilha se esconde
+Display	Tela
+With more than one display, where the island is	Com mais de uma tela, onde a ilha fica
+Main display	Tela principal
+Display in use	Tela em uso
+All displays	Todas as telas
+Which display	Qual tela
+Keep the island on one display, numbered from the left	Mantém a ilha numa tela fixa, contando da esquerda
+Windows’ main display	Tela principal do Windows
+Display 1 (left)	Tela 1 (esquerda)
+Display 2	Tela 2
+Display 3	Tela 3
+Display 4	Tela 4
+Hide in full screen	Esconder em tela cheia
+Out of the way of games, videos and anything full screen	Sai da frente de jogos, vídeos e tudo em tela cheia
+Reveal in full screen	Mostrar em tela cheia
+Push the pointer up against the top of a full-screen app to show the island	Empurre o ponteiro contra o topo de um app em tela cheia para mostrar a ilha
+Alerts over full-screen apps	Alertas sobre apps em tela cheia
+Notifications, calls and timers show over a video or a game	Notificações, chamadas e timers aparecem sobre um vídeo ou jogo
+Time format	Formato da hora
+12- or 24-hour, wherever Isle shows the time	12 ou 24 horas, onde o Isle mostrar a hora
+As Windows	Como no Windows
+24-hour	24 horas
+12-hour	12 horas
+Seconds	Segundos
+Whether the clock shows seconds	Se o relógio mostra os segundos
+As system	Como no sistema
+Show	Mostrar
+Hide	Esconder
+Show AM/PM	Mostrar AM/PM
+Beside a 12-hour clock	Ao lado do relógio de 12 horas
+Clock in the island	Relógio na ilha
+Off: a plain dark island; the open island still shows the time	Desligado: uma ilha escura e simples; a ilha aberta ainda mostra a hora
+Show the date	Mostrar a data
+The day beside the time on the closed island, as “Thu 26”	O dia ao lado da hora na ilha fechada, como “Qui 26”
+Song title in the closed island	Nome da música na ilha fechada
+While music plays, the song’s title and artist take the clock’s place	Enquanto toca música, o nome e o artista ficam no lugar do relógio
+Clock	Relógio
+Behaviour	Comportamento
+Privacy and start	Privacidade e início
+Privacy indicators	Indicadores de privacidade
+Dots when the camera or microphone is in use	Pontinhos quando a câmera ou o microfone estão em uso
+Hide Isle from screen captures	Esconder o Isle de capturas de tela
+Left out of screenshots, recordings and shared screens	Fica fora de prints, gravações e telas compartilhadas
+Start with Windows	Iniciar com o Windows
+Isle waits in the notification area, bottom right	O Isle fica na área de notificação, no canto inferior direito
+Automatic (Windows language)	Automático (idioma do Windows)
+Português (Brasil)	Português (Brasil)
+The language of Isle’s words	O idioma dos textos do Isle
+# ===== Configurações: Calendário =====
+Calendar events	Eventos do calendário
+Before each event with a time, with Join for a Meet, Zoom or Teams link	Antes de cada evento com horário, com Entrar para links do Meet, Zoom ou Teams
+Minutes before an event	Minutos antes de um evento
+When its alert shows, and again as it starts	Quando o alerta aparece, e de novo quando começa
+At the start only	Só no início
+1 minute	1 minuto
+2 minutes	2 minutos
+5 minutes	5 minutos
+10 minutes	10 minutos
+15 minutes	15 minutos
+30 minutes	30 minutos
+1 hour	1 hora
+1 second	1 segundo
+2 seconds	2 segundos
+3 seconds	3 segundos
+5 seconds	5 segundos
+10 seconds	10 segundos
+30 seconds	30 segundos
+World Clocks	Relógios mundiais
+Show world clocks	Mostrar relógios mundiais
+Windows’ additional clocks, under the day’s events; click them for more	Relógios adicionais do Windows, abaixo dos eventos do dia; clique para mais
+Online calendars	Agendas online
+Add a calendar link	Adicionar link de agenda
+Copy its iCal link (Google: Secret address in iCal format), then Paste	Copie o link iCal (Google: Endereço secreto no formato iCal) e cole
+Paste	Colar
+Calendar link	Link de agenda
+Read every 15 minutes; its events show beside Isle’s own	Lido a cada 15 minutos; os eventos aparecem junto com os do Isle
+No calendar link copied: copy one starting with https://	Nenhum link de agenda copiado: copie um que comece com https://
+That calendar link is already added	Esse link de agenda já foi adicionado
+Calendar added	Agenda adicionada
+Couldn’t read the calendar link	Não foi possível ler o link da agenda
+# ===== Configurações: Páginas =====
+Tabs	Abas
+Home	Início
+What Home shows	O que o Início mostra
+Pick fewer for a cleaner island	Escolha menos para uma ilha mais limpa
+Shortcuts	Atalhos
+Opens the island on this page; pressed again, closes it	Abre a ilha nesta página; apertado de novo, fecha
+Clear app usage	Limpar uso dos apps
+Forget every day recorded so far	Esquece todos os dias registrados até agora
+Do not disturb while focusing	Não perturbe durante o foco
+Isle’s own alerts wait during focus sessions; apps can’t turn on Windows’ own	Os alertas do Isle esperam no foco; apps não ligam o Não perturbe do Windows
+Calls in the island	Chamadas na ilha
+The call’s length, mute and a way back to it	A duração da chamada, o mudo e um jeito de voltar a ela
+Live preview	Prévia ao vivo
+See yourself and whoever you call, live in the open island	Veja você e quem está na chamada, ao vivo na ilha aberta
+Show the new song	Mostrar a nova música
+Briefly show the new song when the track changes	Mostra a nova música rapidinho quando a faixa muda
+Lyrics	Letras
+Look up the playing song’s lyrics on LRCLIB	Busca a letra da música tocando no LRCLIB
+Lyrics from NetEase too	Letras do NetEase também
+When LRCLIB has none; sends the song’s title and artist to music.163.com	Quando o LRCLIB não tem; envia o nome e o artista para music.163.com
+Seekbar moves with the music	Barra de progresso no ritmo da música
+The played part swells with the song, while the player is open	A parte tocada pulsa com a música, enquanto o player está aberto
+Leave notifications to Windows’ own banners	Deixar as notificações com os banners do Windows
+No alerts in the island; its Notifications page still lists them	Sem alertas na ilha; a página Notificações ainda as lista
+Taller page	Página mais alta
+Show up to three more notifications within the top half of the display	Mostra até três notificações a mais, dentro da metade de cima da tela
+Only as tall as needed	Só a altura necessária
+Grows only with the notifications there; off, always at its tallest	Cresce só com as notificações que houver; desligado, fica sempre no máximo
+Show notifications from your apps	Mostrar notificações dos seus apps
+Read from Windows’ own notification list on this PC; nothing leaves it	Lidas da lista de notificações do Windows neste PC; nada sai dele
+Music	Música
+Notifications	Notificações
+Timer	Timer
+Reminders	Lembretes
+Shelf	Prateleira
+Apps	Apps
+Devices	Dispositivos
+Usage	Uso
+AI Agents	Agentes de IA
+The cards you pick under Home below; the island opens on it	Os cartões que você escolher em Início abaixo; a ilha abre nele
+The song playing, its lyrics and its controls	A música tocando, a letra e os controles
+What apps have said, newest first	O que os apps avisaram, mais recentes primeiro
+Focus sessions and breaks	Sessões de foco e pausas
+A list of things to do	Uma lista de tarefas
+Clipboard history, the files tray and sharing with a phone	Área de transferência, bandeja de arquivos e envio para o celular
+The month, the day’s events and world clocks	O mês, os eventos do dia e os relógios mundiais
+Time spent in each app, kept on this computer for 30 days	Tempo gasto em cada app, guardado neste computador por 30 dias
+Bluetooth devices and their battery, while one is connected	Dispositivos Bluetooth e a bateria, enquanto um estiver conectado
+Your AI plans’ limits, and warnings as one nears its end	Limites dos seus planos de IA, e avisos perto do fim
+Reset order	Restaurar ordem
+Put the tabs back in Isle’s own order	Volta as abas para a ordem original do Isle
+Clipboard	Área de transferência
+Keep clipboard history	Guardar histórico da área de transferência
+What you copy; passwords from password managers are never kept	O que você copia; senhas de gerenciadores de senha nunca são guardadas
+Clear history	Limpar histórico
+Pinned items are kept	Os itens fixados ficam
+Never keep copies from	Nunca guardar cópias de
+Copies made in it are never kept	As cópias feitas nele nunca são guardadas
+Remove	Remover
+Add an app	Adicionar um app
+One that copied lately, or one open now	Um que copiou algo há pouco, ou um aberto agora
+Add…	Adicionar…
+Copied from lately	Copiou há pouco
+Open now	Aberto agora
+Open the app first, then add it here	Abra o app primeiro, depois adicione aqui
+# ===== Configurações: Alertas =====
+System	Sistema
+Volume and brightness	Volume e brilho
+Shown in the island as well: Windows’ own can’t be hidden by apps	Mostrados também na ilha: os do Windows não podem ser escondidos por apps
+Network	Rede
+When the connection drops	Quando a conexão cai
+Caps Lock	Caps Lock
+When it turns on or off	Quando liga ou desliga
+Charging and battery	Carregamento e bateria
+Plugged in, unplugged, full and low	Conectado, desconectado, cheia e fraca
+Bluetooth	Bluetooth
+Devices connecting, with their battery	Dispositivos conectando, com a bateria deles
+Bluetooth battery	Bateria Bluetooth
+A device’s battery low, at 20, 10 and 5%	Bateria de um dispositivo fraca, em 20, 10 e 5%
+Calls	Chamadas
+Calendar and Timer	Calendário e Timer
+Sounds	Sons
+Chime when a focus session or break ends, and for reminders	Um som quando uma sessão de foco ou pausa termina, e para lembretes
+# ===== Configurações: Uso de IA =====
+Show AI usage	Mostrar uso de IA
+Sign in to Claude Code, Codex or Antigravity to see your plan	Entre no Claude Code, Codex ou Antigravity para ver seu plano
+The Usage page and its warnings	A página Uso e seus avisos
+Not installed now: install Antigravity (agy) and its limits show again	Não instalado agora: instale o Antigravity (agy) e os limites aparecem de novo
+Signed in with Claude Code	Conectado pelo Claude Code
+Signed in with Codex	Conectado pelo Codex
+Read with agy when the Usage page opens, at most every 30 minutes	Lido pelo agy quando a página Uso abre, no máximo a cada 30 minutos
+Layout	Disposição
+Several plans	Vários planos
+How the Usage page shows more than one plan	Como a página Uso mostra mais de um plano
+One at a time	Um de cada vez
+All, in rows	Todos, em linhas
+All, side by side	Todos, lado a lado
+Its place on the Usage page	A posição na página Uso
+Order	Ordem
+First	Primeiro
+Second	Segundo
+Third	Terceiro
+Warnings	Avisos
+Warn at	Avisar em
+An alert once a plan has used this much of its limit	Um alerta quando um plano usar esse tanto do limite
+Warn again at	Avisar de novo em
+A second alert, nearer the limit	Um segundo alerta, mais perto do limite
+# ===== Configurações: Assistente =====
+AI Assistant	Assistente de IA
+The shortcut and the ✦ in the open island. Off: Isle never asks an AI	O atalho e o ✦ na ilha aberta. Desligado: o Isle nunca chama uma IA
+Shortcut	Atalho
+Opens the assistant, ready to type to	Abre o assistente, pronto para você digitar
+Voice	Voz
+Talk shortcut	Atalho para falar
+Opens the assistant listening; it asks when you stop talking	Abre o assistente ouvindo; ele pergunta quando você parar
+Uses Windows’ own speech recognition, in your Windows language	Usa o reconhecimento de fala do próprio Windows, no idioma do Windows
+AI to answer	IA que responde
+Which AI answers, signed in as you	Qual IA responde, conectada com a sua conta
+Install Claude Code, Codex or Antigravity (agy), and sign in	Instale Claude Code, Codex ou Antigravity (agy) e entre
+Automatic	Automático
+Automatic (Claude Code)	Automático (Claude Code)
+Automatic (Codex)	Automático (Codex)
+Automatic (Antigravity)	Automático (Antigravity)
+None installed	Nenhum instalado
+Codex (ChatGPT)	Codex (ChatGPT)
+Model	Modelo
+Keep the conversation	Guardar a conversa
+Until midnight	Até a meia-noite
+2 hours without a word	2 horas sem conversa
+30 minutes without a word	30 minutos sem conversa
+Never more than a day; then it is deleted, with the AI’s copy	Nunca mais de um dia; depois é apagada, com a cópia da IA
+Clear the conversation now	Limpar a conversa agora
+Deletes it here and the AI’s copy of it	Apaga aqui e a cópia que a IA tem
+There is no conversation to clear	Não há conversa para limpar
+Clear…	Limpar…
+Use selected text	Usar texto selecionado
+The AI sees what you select; never from terminals or password managers	A IA vê o que você seleciona; nunca de terminais ou gerenciadores de senha
+Read notifications	Ler notificações
+Let the AI read your recent notifications when you ask about them	Deixa a IA ler suas notificações recentes quando você perguntar sobre elas
+Look	Aparência
+Shape	Forma
+How the assistant looks	Como o assistente aparece
+Colour	Cor
+Its body, and the light it brings to the island	O corpo dele, e a luz que ele traz para a ilha
+Glow	Brilho
+The light along the island’s edge while the assistant is open	A luz na borda da ilha enquanto o assistente está aberto
+Its colour	A cor dele
+Violet to cyan	Violeta para ciano
+Your own colour	Sua própria cor
+Natural: each object’s own colours	Natural: as cores de cada objeto
+About the AI	Sobre a IA
+Your own AI, signed in as you	Sua própria IA, com a sua conta
+Isle starts the AI program you installed; it has no AI and no account of its own	O Isle abre o programa de IA que você instalou; ele não tem IA nem conta própria
+What leaves this computer	O que sai deste computador
+What you ask, and what you let it see above, goes to the AI you picked, nowhere else	O que você pergunta, e o que deixar ela ver acima, vai só para a IA escolhida
+Within your plan	Dentro do seu plano
+Each answer counts toward your own plan’s limits with that AI	Cada resposta conta nos limites do seu plano com aquela IA
+Its terms bar third-party tools; Isle runs only the official agy, at your own risk	Os termos dele proíbem ferramentas de terceiros; o Isle usa só o agy oficial, por sua conta e risco
+Circle	Círculo
+Pebble	Seixo
+Squircle	Quadrado arredondado
+Capsule	Cápsula
+Cloud	Nuvem
+Hexagon	Hexágono
+Drop	Gota
+Ghost	Fantasma
+Cat	Gato
+Bunny	Coelho
+Bull	Touro
+Star	Estrela
+Shield	Escudo
+Rocket	Foguete
+Speech bubble	Balão de fala
+Light bulb	Lâmpada
+Brain	Cérebro
+Book	Livro
+Mug	Caneca
+Magnifier	Lupa
+Controller	Controle
+Witch hat	Chapéu de bruxa
+Paint brush	Pincel
+Sprout	Broto
+Watering can	Regador
+Ink	Tinta
+Peach	Pêssego
+Coral	Coral
+Amber	Âmbar
+Mint	Menta
+Teal	Azul-petróleo
+Sky	Céu
+Lavender	Lavanda
+Rose	Rosa
+Graphite	Grafite
+What Claude answers with	Com qual modelo o Claude responde
+What ChatGPT answers with, quickly	Com qual modelo o ChatGPT responde, rapidinho
+What Antigravity answers with	Com qual modelo o Antigravity responde
+Default ({})	Padrão ({})
+{}’s default	Padrão do {}
+{} · not on your plan	{} · fora do seu plano
+{} · not available now	{} · indisponível agora
+{} isn’t installed	{} não está instalado
+Checking which models your plan includes…	Vendo quais modelos o seu plano inclui…
+Its models show here once it has answered you, signed in	Os modelos aparecem aqui depois que ele responder, já conectado
+Sign in to {} to choose from your plan’s models	Entre no {} para escolher entre os modelos do seu plano
+Couldn’t check your plan’s models; its default answers	Não foi possível ver os modelos do seu plano; responde o padrão
+Couldn’t list {}’s models	Não foi possível listar os modelos do {}
+{} listed no models	{} não listou nenhum modelo
+# ===== Configurações: Sobre =====
+Updates	Atualizações
+Look for new versions	Procurar novas versões
+Once a day, on GitHub; Isle says when one is out and updates in a click	Uma vez por dia, no GitHub; o Isle avisa quando sair uma e atualiza num clique
+Help	Ajuda
+Copy a bug report	Copiar relatório de erro
+Copied: paste it in a new issue at github.com/LaGiGa/isle/issues	Copiado: cole numa nova issue em github.com/LaGiGa/isle/issues
+Versions, displays, settings, recent errors; nothing personal	Versões, telas, configurações, erros recentes; nada pessoal
+Open GitHub	Abrir o GitHub
+Copy	Copiar
+Reset all settings	Restaurar todas as configurações
+Back to how Isle came; your data stays	Volta ao jeito que o Isle veio; seus dados ficam
+Reset	Restaurar
+Isle couldn’t reach GitHub. Check the internet connection, then try again	O Isle não conseguiu acessar o GitHub. Verifique a internet e tente de novo
+That version isn’t all on GitHub yet. Try again in a while	Essa versão ainda não está completa no GitHub. Tente daqui a pouco
+The download didn’t come through whole. Try again	O download não veio completo. Tente de novo
+The download isn’t signed by Isle’s publisher. Nothing was installed	O download não é assinado pelo autor do Isle. Nada foi instalado
+Isle couldn’t save the download. Free some space, then try again	O Isle não conseguiu salvar o download. Libere espaço e tente de novo
+The setup stopped before it finished. Nothing was changed; try again	A instalação parou antes de terminar. Nada mudou; tente de novo
+in an hour	em uma hora
+in a minute	em um minuto
+in {} minutes	em {} minutos
+GitHub limits how often it is asked from one network, and this one reached it. Try again {}	O GitHub limita quantas vezes pode ser consultado por rede, e esta chegou ao limite. Tente de novo {}
+Updating to Isle {}…	Atualizando para o Isle {}…
+Downloading and installing; Settings can be closed	Baixando e instalando; pode fechar as Configurações
+Couldn’t update to Isle {}	Não foi possível atualizar para o Isle {}
+Try again	Tentar de novo
+Isle {} is out	Saiu o Isle {}
+Your reminders, events and settings stay	Seus lembretes, eventos e configurações ficam
+Looking for a new version…	Procurando nova versão…
+Asking GitHub	Consultando o GitHub
+Couldn’t look for a new version	Não foi possível procurar nova versão
+Check now	Verificar agora
+Not checked yet	Ainda não verificado
+Isle asks GitHub once a day	O Isle consulta o GitHub uma vez por dia
+Isle isn’t looking for new versions on its own	O Isle não está procurando novas versões sozinho
+You’re up to date	Você está na versão mais recente
+Checked {}	Verificado {}
+Checked {}{}	Verificado {}{}
+; Isle isn’t looking on its own	; o Isle não está procurando sozinho
+Update from Isle's icon in the notification area, or in Settings.	Atualize pelo ícone do Isle na área de notificação, ou nas Configurações.
+Update in a click; your things stay	Atualize num clique; suas coisas ficam
+Try again from Isle’s icon in a moment	Tente de novo pelo ícone do Isle daqui a pouco
+Isle {} didn’t install	O Isle {} não foi instalado
+Update to Isle {}	Atualizar para o Isle {}
+Accept	Aceitar
+# ===== Perguntas de confirmação =====
+Clear clipboard history?	Limpar o histórico da área de transferência?
+Everything you copied goes; pinned items stay	Tudo o que você copiou some; os itens fixados ficam
+Clear app usage?	Limpar o uso dos apps?
+Every app’s time recorded so far goes; this can’t be undone	O tempo registrado de cada app some; isso não pode ser desfeito
+Clear the conversation?	Limpar a conversa?
+Deleted here and from the AI’s own history on this computer	Apagada aqui e do histórico da própria IA neste computador
+Reset every setting?	Restaurar todas as configurações?
+Back to how Isle came, the Timer’s lengths too; your data stays	Volta ao jeito que o Isle veio, as durações do Timer também; seus dados ficam
+Cancel	Cancelar
+# ===== Atalhos =====
+Press the new keys • Esc cancels • Backspace clears	Aperte as novas teclas • Esc cancela • Backspace apaga
+Hold Ctrl, Alt or the Windows key with it • Esc cancels	Segure Ctrl, Alt ou a tecla Windows junto • Esc cancela
+Use a letter, a number, Space or F1 to F12 • Esc cancels	Use uma letra, um número, Espaço ou F1 a F12 • Esc cancela
+Isle uses this one already • press another, Esc cancels	O Isle já usa esse • aperte outro, Esc cancela
+Another app uses this one • press another, Esc cancels	Outro app usa esse • aperte outro, Esc cancela
+Press keys…	Aperte as teclas…
+Set shortcut	Definir atalho
+None	Nenhum
+Space	Espaço
+On	Ligado
+Off	Desligado
+# ===== Menu do ícone =====
+Open Isle	Abrir o Isle
+Quit Isle	Sair do Isle
+# ===== Datas =====
+January	janeiro
+February	fevereiro
+March	março
+April	abril
+May	maio
+June	junho
+July	julho
+August	agosto
+September	setembro
+October	outubro
+November	novembro
+December	dezembro
+Sunday	domingo
+Monday	segunda-feira
+Tuesday	terça-feira
+Wednesday	quarta-feira
+Thursday	quinta-feira
+Friday	sexta-feira
+Saturday	sábado
+Today	Hoje
+Yesterday	Ontem
+Tomorrow	Amanhã
+# ===== Calendário =====
+Use HH:MM in 24-hour time	Use HH:MM no formato 24 horas
+End time must be after start time	O fim precisa ser depois do início
+Add an event	Adicionar um evento
+Untitled	Sem título
+All day	Dia inteiro
+until {}	até {}
+New event · “Lunch 1 PM”	Novo evento · “Almoço 13:00”
+New event · “Lunch 12:30”	Novo evento · “Almoço 12:30”
+{} in {} min	{} em {} min
+{} now	{} agora
+Title	Título
+Optional	Opcional
+Isle Calendar	Calendário do Isle
+Give the event a title	Dê um título ao evento
+Could not save event	Não foi possível salvar o evento
+Use YYYY-MM-DD for the date	Use AAAA-MM-DD para a data
+YYYY-MM-DD	AAAA-MM-DD
+Join	Entrar
+Clock {}	Relógio {}
+Add	Adicionar
+Accounts	Contas
+Time	Hora
+Check time	Confira a hora
+Start	Início
+End	Fim
+Starts	Começa
+Ends	Termina
+Save changes	Salvar alterações
+No events · add one above	Sem eventos · adicione um acima
+No events	Sem eventos
+Add calendars in Email & accounts	Adicione agendas em Email e contas
+Allow calendar access in Privacy & security	Permita o acesso ao calendário em Privacidade e segurança
+Windows’ calendars need a signed Isle	As agendas do Windows exigem um Isle assinado
+Windows’ calendars are not available here	As agendas do Windows não estão disponíveis aqui
+Add a Google calendar in Settings → Calendar	Adicione uma agenda do Google em Configurações → Calendário
+# ===== Início e páginas =====
+Pick cards for Home in Settings → Pages → Home	Escolha os cartões do Início em Configurações → Páginas → Início
+Nothing playing	Nada tocando
+Open to start reading them	Abra para começar a lê-las
+No notifications	Sem notificações
+No usage read yet	Nenhum uso lido ainda
+Nothing timed today	Nada cronometrado hoje
+Most used	Mais usados
+None connected	Nenhum conectado
+Pause	Pausar
+Resume	Retomar
+Stop	Parar
++{} more	+{} mais
+App Usage	Uso dos apps
+No usage yet	Nenhum uso ainda
+Use an app for a minute and it shows up here	Use um app por um minuto e ele aparece aqui
+7 days	7 dias
+30 days	30 dias
+in 7 days	em 7 dias
+in 30 days	em 30 dias
+No outputs	Sem saídas de som
+Play something in Spotify or on YouTube	Toque algo no Spotify ou no YouTube
+Show your notifications here?	Mostrar suas notificações aqui?
+Isle would read Windows’ own notification list on this PC. Nothing leaves it.	O Isle leria a lista de notificações do próprio Windows neste PC. Nada sai dele.
+Turn on	Ligar
+You’re all caught up	Você está em dia
+Isle can’t read Windows’ notification list here	O Isle não consegue ler a lista de notificações do Windows aqui
+This Windows keeps it in a way Isle doesn’t know yet	Este Windows guarda a lista de um jeito que o Isle ainda não conhece
+Windows is busy with its notification list	O Windows está ocupado com a lista de notificações
+Isle reads it again as soon as it changes	O Isle lê de novo assim que ela mudar
+Windows didn’t let Isle read notifications	O Windows não deixou o Isle ler as notificações
+This version of Windows doesn’t share them with apps	Esta versão do Windows não compartilha as notificações com apps
+Isle can’t read your notifications	O Isle não consegue ler suas notificações
+Isle can’t read your notifications yet	O Isle ainda não consegue ler suas notificações
+Allow it in Windows’ privacy settings	Permita nas configurações de privacidade do Windows
+Open Settings	Abrir Configurações
+Windows’ Do not disturb is on • Open its settings	O Não perturbe do Windows está ligado • Abrir as configurações
+Do not disturb: new ones wait here	Não perturbe: as novas esperam aqui
+1 new notification	1 notificação nova
+{} new notifications	{} notificações novas
+Open the island to read it	Abra a ilha para ler
+Open the island to read them	Abra a ilha para ler
+No reminders · add one with +	Sem lembretes · adicione um com +
+New reminder	Novo lembrete
+Reminder	Lembrete
+All done	Tudo feito
+No reminders	Sem lembretes
+The list is full: remove one to add another	A lista está cheia: remova um para adicionar outro
+Files	Arquivos
+Phone	Celular
+More	Mais
+No limits reported yet	Nenhum limite informado ainda
+No battery info	Sem informação de bateria
+Video call	Chamada de vídeo
+Voice call	Chamada de voz
+Call	Chamada
+Muted	No mudo
+Mute	Mudo
+Search	Buscar
+Clear all	Limpar tudo
+Nothing found	Nada encontrado
+Try other words or another filter	Tente outras palavras ou outro filtro
+Clipboard history is off	O histórico da área de transferência está desligado
+Turn it on in Settings → Pages → Clipboard	Ligue em Configurações → Páginas → Área de transferência
+Nothing copied yet	Nada copiado ainda
+Text, links, images and files you copy show up here	Textos, links, imagens e arquivos que você copiar aparecem aqui
+Volume	Volume
+Brightness	Brilho
+Built-in Display	Tela integrada
+Charging	Carregando
+On battery	Na bateria
+Charger connected	Carregador conectado
+Charger disconnected	Carregador desconectado
+Low battery	Bateria fraca
+Plug in your charger soon	Conecte o carregador logo
+Fully charged	Carga completa
+You can unplug your charger	Pode desconectar o carregador
+Connected	Conectado
+Disconnected	Desconectado
+Bluetooth device	Dispositivo Bluetooth
+Offline	Sem internet
+The network connection was lost	A conexão de rede caiu
+Other apps can still show banners	Outros apps ainda podem mostrar banners
+Turn on Do not disturb in Windows	Ligue o Não perturbe no Windows
+Open	Abrir
+# ===== Timer =====
+Work	Trabalho
+Break	Pausa
+Long break	Pausa longa
+Short break	Pausa curta
+Sessions	Sessões
+Auto-start breaks	Iniciar pausas sozinho
+Auto-start focus	Iniciar foco sozinho
+Focus	Foco
+Focus session done	Sessão de foco concluída
+Take a break when you’re ready	Faça uma pausa quando quiser
+Enjoy a {}-minute break	Aproveite uma pausa de {} minutos
+Start break	Começar pausa
+Break is over	A pausa acabou
+Ready to focus	Pronto para focar
+Ready for another focus session?	Pronto para mais uma sessão de foco?
+{} minutes of focus	{} minutos de foco
+Start focus	Começar foco
+The timer couldn’t be read; it starts from its first lengths	O timer não pôde ser lido; ele começa com as durações originais
+The timer couldn’t be saved	O timer não pôde ser salvo
+# ===== Música e letras =====
+Looking for lyrics	Procurando a letra
+No lyrics for this song	Sem letra para esta música
+Not on LRCLIB	Não está no LRCLIB
+Instrumental	Instrumental
+Nothing to sing along to	Nada para cantar junto
+Lyrics are off	As letras estão desligadas
+Turn them on in Isle’s settings	Ligue nas configurações do Isle
+Can’t reach the lyrics	Não foi possível buscar a letra
+Check your connection · trying again soon	Verifique a conexão · tentando de novo logo
+Lyrics are busy right now	O serviço de letras está ocupado agora
+Trying again in a moment	Tentando de novo em instantes
+# ===== Prateleira e celular =====
+Only files on this computer	Só arquivos deste computador
+Full · remove a file first	Cheia · remova um arquivo primeiro
+Only {} more fit	Cabem só mais {}
+Release to add it	Solte para adicionar
+Drop to keep it on the shelf	Solte para guardar na prateleira
+Added · click to copy, or drag it into any app	Adicionado · clique para copiar, ou arraste para qualquer app
+Full · remove a file to add another	Cheia · remova um arquivo para adicionar outro
+{} of {} · click to copy, ↓ to save, or drag out	{} de {} · clique para copiar, ↓ para salvar, ou arraste para fora
+{} of {} · click to copy, or drag into any app	{} de {} · clique para copiar, ou arraste para qualquer app
+Links and files online can’t be kept	Links e arquivos online não podem ser guardados
+Too many files	Arquivos demais
+The shelf holds six at a time	A prateleira guarda seis de cada vez
+Then drag it into any app, or click to copy it	Depois arraste para qualquer app, ou clique para copiar
+Drop to add it	Solte para adicionar
+No files on the shelf	Nenhum arquivo na prateleira
+Drop files here, then drag them into any app	Solte arquivos aqui, depois arraste para qualquer app
+Saved to Downloads	Salvo em Downloads
+Couldn’t save to Downloads	Não foi possível salvar em Downloads
+Pins full · unpin one	Fixados cheios · desafixe um
+Pinned	Fixado
+Added to Reminders	Adicionado aos Lembretes
+Couldn’t copy	Não foi possível copiar
+Copied	Copiado
+Files is full	Arquivos está cheio
+Added to Files	Adicionado a Arquivos
+It is no longer on the Shelf	Não está mais na prateleira
+It can’t be read	Não pode ser lido
+Downloads can’t be written to	Não dá para gravar em Downloads
+File	Arquivo
+Too many files of that name in Downloads	Arquivos demais com esse nome em Downloads
+Not enough space in Downloads	Sem espaço suficiente em Downloads
+Not on a network · connect to Wi-Fi first	Sem rede · conecte ao Wi-Fi primeiro
+Ports {}–{} are all in use · try again later	As portas {}–{} estão todas em uso · tente mais tarde
+Couldn’t start sharing: {}	Não foi possível começar a compartilhar: {}
+{} files from your phone	{} arquivos do seu celular
+From your phone · on the Shelf	Do seu celular · na prateleira
+On the Shelf	Na prateleira
+Phone sharing stopped	O compartilhamento com o celular parou
+This computer’s network changed	A rede deste computador mudou
+Allow {} — code {}?	Permitir {} — código {}?
+{} · the same code on the phone?	{} · o mesmo código no celular?
+Same Wi-Fi as this computer, or its hotspot	Mesmo Wi-Fi deste computador, ou o hotspot dele
+Scan the code with the camera	Escaneie o código com a câmera
+Allow it here with the code it shows	Permita aqui com o código que aparecer
+This network looks public · use your phone’s hotspot	Esta rede parece pública · use o hotspot do celular
+Open Wi-Fi: others nearby could see the files · try a hotspot	Wi-Fi aberto: outras pessoas por perto poderiam ver os arquivos · tente um hotspot
+Only share on a network you trust	Só compartilhe numa rede de confiança
+{} left	faltam {}
+✓ {} disconnected	✓ {} desconectado
+Scan with your phone	Escaneie com o celular
+Code {}	Código {}
+{} · {} · away	{} · {} · ausente
+Phone can’t connect? Let Isle through Windows Firewall	O celular não conecta? Libere o Isle no Firewall do Windows
+Can’t scan? Send the link another way	Não consegue escanear? Envie o link de outro jeito
+Copy link	Copiar link
+# ===== Uso de IA (página) =====
+Open Claude Code to refresh its sign-in	Abra o Claude Code para renovar o login
+Sign in again with Claude Code	Entre de novo pelo Claude Code
+Offline; showing the last numbers	Sem internet; mostrando os últimos números
+Could not reach Claude; showing the last numbers	Não foi possível acessar o Claude; mostrando os últimos números
+Reading from Antigravity…	Lendo do Antigravity…
+Install Antigravity (agy) to read its limits	Instale o Antigravity (agy) para ler os limites
+5 hours	5 horas
+Week	Semana
+Week · Opus	Semana · Opus
+As of Codex’s last use	Do último uso do Codex
+{} days	{} dias
+{} hours	{} horas
+Limit	Limite
+Day	Dia
+Update Antigravity (agy) to 1.1.11 or newer	Atualize o Antigravity (agy) para 1.1.11 ou mais novo
+Run agy in a terminal to sign in to Antigravity	Rode agy num terminal para entrar no Antigravity
+Offline; open this page again in a few minutes	Sem internet; abra esta página de novo em alguns minutos
+Antigravity didn’t answer; open this page again in a few minutes	O Antigravity não respondeu; abra esta página de novo em alguns minutos
+Read from Antigravity when this page opens, at most every 30 minutes	Lido do Antigravity quando esta página abre, no máximo a cada 30 minutos
+resets in {}	renova em {}
+in {}	em {}
+resets in 1h	renova em 1h
+As of	Em
+From Codex, {}	Do Codex, {}
+Updated {}	Atualizado {}
+5-hour limit	Limite de 5 horas
+Weekly	Semanal
+{} limit	Limite {}
+{} {} limit	Limite {} {}
+{} · resets {}	{} · renova {}
+# ===== Agentes de IA =====
+Allow, deny or always allow, and when it is done	Permitir, negar ou sempre permitir, e quando terminar
+Allow or deny, and when it is done · in Codex, type /hooks once and allow Isle	Permitir ou negar, e quando terminar · no Codex, digite /hooks uma vez e permita o Isle
+Your AI	Sua IA
+{} needs your OK	{} precisa da sua permissão
+{} is waiting for you	{} está esperando você
+{} is done	{} terminou
+Allow {}?	Permitir {}?
+Finished	Concluído
+{} finished	{} terminou
+{} needs permission	{} precisa de permissão
+{} is connected	{} está conectado
+In Codex, type /hooks once and allow Isle	No Codex, digite /hooks uma vez e permita o Isle
+Answer it from here when it asks	Responda daqui quando ele perguntar
+Couldn’t turn on {} alerts	Não foi possível ligar os alertas do {}
+{} isn’t available	{} não está disponível
+Using {} for now	Usando {} por enquanto
+Open terminal	Abrir terminal
+Deny	Negar
+Always allowed here	Sempre permitido aqui
+Allow	Permitir
+Allowed	Permitido
+Isle wants to run this · asks for your password	O Isle quer rodar isto · pede sua senha
+Isle wants to run this	O Isle quer rodar isto
+Running	Rodando
+Run	Rodar
+{}’s settings file has a mistake. Isle connects once it is fixed.	O arquivo de configurações do {} tem um erro. O Isle conecta assim que for corrigido.
+Isle couldn’t change {}’s settings. It tries again when they change.	O Isle não conseguiu mudar as configurações do {}. Ele tenta de novo quando elas mudarem.
+{} already sends its alerts to another app.	{} já envia os alertas para outro app.
+# ===== Assistente =====
+Today’s plan	Planos de hoje
+What’s on my calendar today?	O que tenho na agenda hoje?
+Install an app…	Instalar um app…
+Install 	Instale
+Find a file…	Achar um arquivo…
+Find 	Ache
+Thinking…	Pensando…
+Listening…	Ouvindo…
+Something went wrong	Algo deu errado
+Done	Feito
+Failed	Falhou
+Denied	Negado
+Stopped	Parado
+Stopped.	Parado.
+Asking to run it…	Pedindo para rodar…
+Asked to run it	Pediu para rodar
+press Super+I	aperte Super+I
+open the assistant	abra o assistente
+Press Super+I	Aperte Super+I
+Open the assistant	Abrir o assistente
+Still working · {}	Ainda trabalhando · {}
+Started a new chat	Nova conversa iniciada
+Undo	Desfazer
+Sign in	Entrar
+Ask anything…	Pergunte qualquer coisa…
+Conversation	Conversa
+Waiting for you: {}…	Esperando você: {}…
+Running: {}…	Rodando: {}…
+The assistant stopped on an error	O assistente parou por um erro
+Ask again.	Pergunte de novo.
+{} took too long	{} demorou demais
+Try again, or ask for less at once.	Tente de novo, ou peça menos coisas de uma vez.
+Open a terminal, type “{}” to sign in, then ask again.	Abra um terminal, digite “{}” para entrar e pergunte de novo.
+Isle Assistant	Assistente do Isle
+API key	Chave de API
+can’t use that model	não pode usar esse modelo
+{} cannot answer on Windows	{} não consegue responder no Windows
+No AI is set up	Nenhuma IA configurada
+Install Claude Code, Codex or Antigravity (agy) and sign in, then pick it in Settings.	Instale o Claude Code, Codex ou Antigravity (agy), entre na sua conta e escolha nas Configurações.
+Install it, or pick another in Settings.	Instale, ou escolha outro nas Configurações.
+Reinstall it with its own installer, then ask again.	Reinstale com o instalador dele e pergunte de novo.
+{} needs Node.js	{} precisa do Node.js
+Update {}	Atualize o {}
+This version is too old for Isle; update it, then ask again.	Esta versão é antiga demais para o Isle; atualize e pergunte de novo.
+{} can’t use that model	{} não pode usar esse modelo
+Pick another model in Settings → Assistant.	Escolha outro modelo em Configurações → Assistente.
+Sign in to {}	Entre no {}
+Sign in, then ask again.	Entre na sua conta e pergunte de novo.
+{} can’t write its own files	{} não consegue gravar os próprios arquivos
+Reinstalling it with its own installer usually puts this right.	Reinstalar com o instalador dele geralmente resolve.
+Its limit may be used up for now; try again later, or pick another in Settings.	O limite pode ter acabado por enquanto; tente mais tarde, ou escolha outro nas Configurações.
+You’re offline	Você está sem internet
+Check the internet connection and try again.	Verifique a conexão com a internet e tente de novo.
+{} could not answer this time; try again.	{} não conseguiu responder desta vez; tente de novo.
+Searching the web for “{}”…	Pesquisando na web por “{}”…
+Searching the web…	Pesquisando na web…
+Reading {}…	Lendo {}…
+Authentication required	Autenticação necessária
+Waiting for authentication	Esperando autenticação
+Looking for an app for “{}”…	Procurando um app para “{}”…
+Looking through your apps…	Olhando seus apps…
+Checking what’s using the computer…	Vendo o que está usando o computador…
+Looking at your browser’s profiles…	Olhando os perfis do seu navegador…
+Checking the network…	Verificando a rede…
+Reading the system log…	Lendo o log do sistema…
+Checking what’s installed…	Vendo o que está instalado…
+Checking this computer…	Verificando este computador…
+Could not open Snipping Tool	Não foi possível abrir a Ferramenta de Captura
+Check that Snipping Tool is installed	Verifique se a Ferramenta de Captura está instalada
+Windows asks for your permission	O Windows está pedindo sua permissão
+Click the blinking shield on the taskbar	Clique no escudo piscando na barra de tarefas
+I didn’t hear anything	Não ouvi nada
+Speech recognition is off in Windows	O reconhecimento de fala está desligado no Windows
+Turn on Online speech recognition in Settings → Privacy & security → Speech	Ligue o Reconhecimento de fala online em Configurações → Privacidade e segurança → Fala
+Windows couldn’t listen	O Windows não conseguiu ouvir
+Check the microphone, and that apps may use it in Privacy & security → Microphone	Verifique o microfone, e se os apps podem usá-lo em Privacidade e segurança → Microfone
+Windows has no speech recognition for this language	O Windows não tem reconhecimento de fala para este idioma
+Add the speech pack in Settings → Time & language → Speech	Adicione o pacote de fala em Configurações → Hora e idioma → Fala
+# ===== Mensagens de erro do app =====
+The clipboard history couldn’t be read; its pictures are kept as they are	O histórico da área de transferência não pôde ser lido; as imagens ficam como estão
+The Shelf’s list couldn’t be read; its files are kept as they are	A lista da prateleira não pôde ser lida; os arquivos ficam como estão
+The settings couldn’t all be read; the rest are as Isle came, the file kept beside them	Nem todas as configurações puderam ser lidas; o resto voltou ao padrão, e o arquivo foi guardado ao lado
+The settings couldn’t be read; they are not saved until Isle starts again	As configurações não puderam ser lidas; elas não serão salvas até o Isle reiniciar
+The settings couldn’t be saved; trying again	As configurações não puderam ser salvas; tentando de novo
+GitHub turned away Isle’s look for a new version (its hourly limit)	O GitHub recusou a busca de nova versão (limite por hora)
+Isle couldn’t reach GitHub to look for a new version	O Isle não conseguiu acessar o GitHub para procurar nova versão
+Isle {} didn’t install: {}	O Isle {} não foi instalado: {}
+Press the talk shortcut and speak, or type	Aperte o atalho para falar e fale, ou digite

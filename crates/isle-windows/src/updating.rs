@@ -153,9 +153,6 @@ pub fn update_row(
 /// "today", "yesterday", or the day ("27 Nov") GitHub last answered, by the clock here (prefs.js's
 /// `checkedWhen`).
 fn checked_when(at: u64, now: u64, offset: i64) -> String {
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
     let local = |secs: u64| (secs as i64).saturating_add(offset);
     let day = |secs: u64| local(secs).div_euclid(86_400);
     match day(now) - day(at) {
@@ -163,7 +160,10 @@ fn checked_when(at: u64, now: u64, offset: i64) -> String {
         1 => "yesterday".into(),
         _ => {
             let (_, day, month) = crate::clips::civil(local(at).saturating_mul(1000));
-            format!("{day} {}", MONTHS[(month.clamp(1, 12) - 1) as usize])
+            format!(
+                "{day} {}",
+                crate::i18n::month_short((month.clamp(1, 12) - 1) as usize)
+            )
         }
     }
 }

@@ -144,44 +144,49 @@ pub fn menu(
                     let _ = DestroyMenu(menu);
                 })
             };
-            let item = |menu: HMENU, id: u32, text: PCWSTR, checked: bool| {
+            let item = |menu: HMENU, id: u32, text: &str, checked: bool| {
                 let _ = AppendMenuW(
                     menu,
                     MF_STRING | if checked { MF_CHECKED } else { MF_UNCHECKED },
                     id as usize,
-                    text,
+                    &windows::core::HSTRING::from(&*crate::i18n::tr(text)),
                 );
             };
-            item(menu, 1, w!("Open Isle"), false);
-            item(menu, 2, w!("Settings\u{2026}"), false);
+            let popup = |menu: HMENU, sub: HMENU, text: &str| {
+                let _ = AppendMenuW(
+                    menu,
+                    MF_POPUP,
+                    sub.0 as usize,
+                    &windows::core::HSTRING::from(&*crate::i18n::tr(text)),
+                );
+            };
+            item(menu, 1, "Open Isle", false);
+            item(menu, 2, "Settings\u{2026}", false);
             if let Some(version) = update {
                 let _ = AppendMenuW(
                     menu,
                     MF_STRING,
                     3,
-                    &windows::core::HSTRING::from(format!("Update to Isle {version}")),
+                    &windows::core::HSTRING::from(&*crate::i18n::tr(&format!(
+                        "Update to Isle {version}"
+                    ))),
                 );
             }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
             let look = submenu().ok()?;
-            item(look, 10, w!("Black"), settings.look == Look::Black);
-            item(look, 11, w!("Glass"), settings.look == Look::Glass);
-            let _ = AppendMenuW(menu, MF_POPUP, look.0 as usize, w!("Island"));
+            item(look, 10, "Black", settings.look == Look::Black);
+            item(look, 11, "Glass", settings.look == Look::Glass);
+            popup(menu, look, "Island");
             let shape = submenu().ok()?;
-            item(shape, 20, w!("Notch"), settings.shape == Shape::Notch);
-            item(shape, 21, w!("Pill"), settings.shape == Shape::Pill);
-            let _ = AppendMenuW(menu, MF_POPUP, shape.0 as usize, w!("Shape"));
+            item(shape, 20, "Notch", settings.shape == Shape::Notch);
+            item(shape, 21, "Pill", settings.shape == Shape::Pill);
+            popup(menu, shape, "Shape");
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-            item(menu, 40, w!("Open on hover"), settings.open_on_hover);
-            item(
-                menu,
-                41,
-                w!("Hide in full screen"),
-                settings.hide_in_fullscreen,
-            );
-            item(menu, 42, w!("Start with Windows"), starts_with_windows);
+            item(menu, 40, "Open on hover", settings.open_on_hover);
+            item(menu, 41, "Hide in full screen", settings.hide_in_fullscreen);
+            item(menu, 42, "Start with Windows", starts_with_windows);
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-            item(menu, 99, w!("Quit Isle"), false);
+            item(menu, 99, "Quit Isle", false);
             let at = at.unwrap_or_else(|| {
                 let mut at = POINT::default();
                 let _ = GetCursorPos(&mut at);
@@ -337,8 +342,8 @@ pub fn note(owner: HWND, title: &str, words: &str) {
         let wide: Vec<u16> = text.encode_utf16().take(into.len() - 1).collect();
         into[..wide.len()].copy_from_slice(&wide);
     };
-    put(&mut data.szInfoTitle, title);
-    put(&mut data.szInfo, words);
+    put(&mut data.szInfoTitle, &crate::i18n::tr(title));
+    put(&mut data.szInfo, &crate::i18n::tr(words));
     unsafe {
         let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
     }

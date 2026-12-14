@@ -335,7 +335,10 @@ impl App {
             self.pointed = false;
         }
         let wanted = match self.settings.island_monitor {
-            Monitor::Primary => None,
+            // The display picked in Settings (nth from the left), while it is there; else Windows' main one.
+            Monitor::Primary => {
+                super::copies::monitor_from_left(usize::from(self.settings.island_display))
+            }
             // On every display, the island itself where the window in use is (mirror.js's `_wantedMonitor`).
             Monitor::Active | Monitor::All => {
                 let front = unsafe { GetForegroundWindow() };

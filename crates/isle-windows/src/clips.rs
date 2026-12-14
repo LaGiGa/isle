@@ -174,10 +174,6 @@ pub const MAX_CARDS: usize = 30;
 /// "now", "5m", "2h", within the week its day ("Mon"), older the date ("12 Oct") (format.js's `ago`); `day` is the
 /// copy's local weekday (0 Sunday), day of the month and month (1..12).
 pub fn ago(at_ms: i64, now_ms: i64, day: (u32, u32, u32)) -> String {
-    const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
     let minutes = (now_ms - at_ms).div_euclid(60_000);
     if minutes < 1 {
         "now".into()
@@ -186,9 +182,13 @@ pub fn ago(at_ms: i64, now_ms: i64, day: (u32, u32, u32)) -> String {
     } else if minutes < 24 * 60 {
         format!("{}h", minutes / 60)
     } else if minutes < 6 * 24 * 60 {
-        WEEKDAYS[(day.0 % 7) as usize].into()
+        crate::i18n::weekday_short((day.0 % 7) as usize).into()
     } else {
-        format!("{} {}", day.1, MONTHS[(day.2.clamp(1, 12) - 1) as usize])
+        format!(
+            "{} {}",
+            day.1,
+            crate::i18n::month_short((day.2.clamp(1, 12) - 1) as usize)
+        )
     }
 }
 

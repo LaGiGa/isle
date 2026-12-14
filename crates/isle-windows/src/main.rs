@@ -46,6 +46,10 @@ mod header;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod home;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod i18n;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod ics;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod layout;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod look;

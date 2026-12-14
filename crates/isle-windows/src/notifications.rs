@@ -12,11 +12,6 @@ use isle_core::agents::clip;
 /// At most this many are kept, the newest; Windows keeps the rest in its own list.
 pub const KEPT: usize = 50;
 
-const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
 /// A notification's own button, as far as Isle can press it for the user: one that opens `link`, or (no link) one
 /// that only puts the notification away. What only its app can answer is never listed (see toast.rs).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -112,9 +107,12 @@ pub fn ago(elapsed_ms: i64, weekday: u32, day: u32, month: u32) -> String {
     } else if minutes < 24 * 60 {
         format!("{}h", minutes / 60)
     } else if minutes < 6 * 24 * 60 {
-        DAYS[weekday as usize % 7].to_owned()
+        crate::i18n::weekday_short(weekday as usize).to_owned()
     } else {
-        format!("{day} {}", MONTHS[(month as usize + 11) % 12])
+        format!(
+            "{day} {}",
+            crate::i18n::month_short((month as usize + 11) % 12)
+        )
     }
 }
 

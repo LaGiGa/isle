@@ -29,9 +29,7 @@ use crate::calendar::{
     weekday_letters, when,
 };
 use crate::look;
-use crate::package::Status;
 use crate::win::calendar::{now_wall, zone_now};
-use crate::win::identity;
 use crate::win::paint::{Text, color};
 use crate::win::text::Style;
 
@@ -1487,12 +1485,9 @@ impl CalendarPage {
         let note = match self.access {
             Access::NoCalendars => Some(("Add calendars in Email & accounts", true)),
             Access::Denied => Some(("Allow calendar access in Privacy & security", true)),
-            // Without Isle's identity: a build that isn't signed, or a copy not installed by its setup.
-            Access::Unavailable if identity::status() == Status::Unsigned => {
-                Some(("Windows\u{2019} calendars need a signed Isle", false))
-            }
+            // Windows' own calendars are out of reach: a Google calendar's link (Settings → Calendar) is the way.
             Access::Unavailable => {
-                Some(("Windows\u{2019} calendars are not available here", false))
+                Some(("Add a Google calendar in Settings \u{2192} Calendar", false))
             }
             Access::Asking | Access::Read => None,
         };

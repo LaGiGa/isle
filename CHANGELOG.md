@@ -6,6 +6,30 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.6] - 2026-12-14
+
+A Windows release of the LaGiGa fork: Isle in Brazilian Portuguese, Google calendars, a display of its own, and the
+assistant spoken to again.
+
+### Windows
+
+#### Added
+
+- **Isle in Brazilian Portuguese.** Settings → Island → Language: Automatic (Windows' language), Português (Brasil)
+  or English. Every page, Settings, the tray menu, dates and the assistant's words; the assistant answers in
+  Portuguese.
+- **Google calendars (and any iCal link).** Settings → Calendar → Online calendars: copy a calendar's secret iCal
+  address and press Paste. Its events show on the Calendar page and Home, with their alerts and Join links, read
+  again every 15 minutes, repeating events included. Windows' own calendars are no longer needed.
+- **A display of its own.** Settings → Island → Which display: the island stays on the display picked (numbered from
+  the left) instead of following Windows' main one.
+- **The assistant listens again.** Its talk shortcut (Win+Alt+V, Settings → Assistant) opens it listening with
+  Windows' own speech recognition; what is said is asked when you stop talking.
+
+#### Changed
+
+- Isle looks for its updates on the fork's releases (github.com/LaGiGa/isle).
+
 ## [1.8.5] - 2026-12-14
 
 A fix release. On GNOME the open island no longer squeezes beside a top bar that another extension makes wide, and
