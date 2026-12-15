@@ -6,6 +6,17 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.7] - 2026-12-15
+
+### Windows
+
+#### Added
+- Custom OpenAI-compatible HTTP API provider (`api`) supporting Groq, xAI Grok, OpenAI, OpenRouter, Ollama and any OpenAI-compatible endpoint.
+- Voice control with customizable wake word (`assistant_name`), microphone capture + Whisper-compatible STT, live voice glow reactivity, and Windows native TTS replies.
+- Built-in `web_search` tool for real-time web research.
+- Direct Google Calendar integration (OAuth 2.0 read + automatic event creation via assistant, plus private iCal `.ics` sync).
+- Auto-updater pointed to `LaGiGa/isle`.
+
 ## [1.8.5] - 2026-12-14
 
 A fix release. On GNOME the open island no longer squeezes beside a top bar that another extension makes wide, and
