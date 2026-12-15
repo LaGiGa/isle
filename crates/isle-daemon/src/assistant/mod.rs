@@ -516,8 +516,12 @@ impl Session {
     /// The model picked in Settings for `provider` (or its default), unless its plan lacks it or it
     /// refused it: then the default, and the pick it stands in for. The pick is never changed.
     fn choice(&self, provider: Provider) -> (String, Option<String>) {
+        if provider == Provider::Api {
+            return (String::new(), None);
+        }
         let context = &self.context;
         let picked = match provider {
+            Provider::Api => unreachable!(),
             Provider::Agy => &context.agy_model,
             Provider::Claude => &context.claude_model,
             Provider::Codex => &context.codex_model,
@@ -547,6 +551,7 @@ impl Session {
             Provider::Pi => pi::user_model().unwrap_or_default(),
             // Its catalog's first model at medium; agy's own default could think at another effort.
             Provider::Agy => catalog.map(|c| c.default.clone()).unwrap_or_default(),
+            Provider::Api => String::new(),
         };
         let usable = |model: &str| {
             let signature = catalog.map(models::Catalog::signature).unwrap_or_default();
