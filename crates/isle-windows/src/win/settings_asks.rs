@@ -34,6 +34,62 @@ pub(super) fn press(key: Key) {
                 app.draw_settings();
             });
         }
+        Key::EditApiConfig | Key::EditCalendarConfig => {
+            with_app(|app| {
+                // Save current settings so all new fields are visible in settings.json before opening.
+                let _ = app.settings.save(&app.settings_path);
+                unsafe {
+                    let _ = ShellExecuteW(
+                        None,
+                        w!("open"),
+                        &HSTRING::from(app.settings_path.as_os_str()),
+                        None,
+                        None,
+                        SW_SHOWNORMAL,
+                    );
+                }
+            });
+        }
+        Key::GoogleCalendarConnect => {
+            with_app(|app| {
+                if super::google_calendar::is_connected() {
+                    super::google_calendar::disconnect();
+                    app.calendar.refresh();
+                    app.post(super::alert::Alert {
+                        key: "gcal-oauth",
+                        title: "Google Calendar disconnected".into(),
+                        subtitle: "OAuth token removed.".into(),
+                        ..Default::default()
+                    });
+                } else {
+                    let client_id = app.settings.google_calendar_client_id.clone();
+                    let client_secret = app.settings.google_calendar_client_secret.clone();
+                    if client_id.trim().is_empty() {
+                        app.post(super::alert::Alert {
+                            key: "gcal-oauth",
+                            title: "Set Google Client ID first".into(),
+                            subtitle:
+                                "Click Open config… and fill google_calendar_client_id & secret"
+                                    .into(),
+                            ..Default::default()
+                        });
+                        return;
+                    }
+                    let hwnd = app.island.hwnd.0 as isize;
+                    super::google_calendar::start_oauth(client_id, client_secret, move |res| {
+                        let _ = res;
+                        unsafe {
+                            let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                                Some(HWND(hwnd as *mut _)),
+                                super::calendar::MESSAGE,
+                                windows::Win32::Foundation::WPARAM(0),
+                                windows::Win32::Foundation::LPARAM(0),
+                            );
+                        }
+                    });
+                }
+            });
+        }
         Key::AddIgnoredApp => add_ignored(owner),
         Key::BotColor | Key::BotGlow => own_colour(owner, key),
         Key::Update => {

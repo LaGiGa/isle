@@ -205,6 +205,16 @@ pub enum Key {
     BotGlow,
     /// A button: the conversation gone now, here and the AI's copy (once asked whether to).
     ClearChat,
+    /// Continuous wake-word microphone listening (calls assistant by `assistant_name`).
+    VoiceWakeWord,
+    /// Speak assistant answers aloud via Windows TTS.
+    VoiceTts,
+    /// Opens settings.json to edit Custom API URL/key/model and assistant name.
+    EditApiConfig,
+    /// Connects or disconnects Google Calendar OAuth 2.0.
+    GoogleCalendarConnect,
+    /// Opens settings.json to edit Google Calendar Client ID/Secret or iCal (.ics) URL.
+    EditCalendarConfig,
     /// What the Assistant page says about the AIs, a line each.
     AboutAi(u8),
     /// Where updating stands, with its button (Update, Check now, Try again); and the bug report, copied.
@@ -267,7 +277,8 @@ fn kept(words: &str) -> &'static str {
 }
 
 /// The AIs Isle on Windows asks, as prefs.js names them.
-const PROVIDERS: [(&str, &str); 3] = [
+const PROVIDERS: [(&str, &str); 4] = [
+    ("api", "Custom API (Groq / Grok / OpenAI)"),
     ("claude", "Claude Code"),
     ("codex", "Codex (ChatGPT)"),
     ("agy", "Antigravity"),
@@ -281,7 +292,7 @@ pub fn offered_providers(installed: &[&str], picked: &str) -> Vec<(&'static str,
     offered.extend(
         PROVIDERS
             .iter()
-            .filter(|(id, _)| installed.contains(id) || *id == picked)
+            .filter(|(id, _)| *id == "api" || installed.contains(id) || *id == picked)
             .copied(),
     );
     offered
@@ -651,6 +662,29 @@ fn assistant(settings: &Settings) -> Vec<Group> {
                     title: "Read notifications",
                     subtitle: "Let the AI read your recent notifications when you ask about them",
                     control: Control::Switch,
+                },
+            ],
+        },
+        Group {
+            title: "Voice & Custom API",
+            rows: vec![
+                Row {
+                    key: Key::VoiceWakeWord,
+                    title: "Wake word listening",
+                    subtitle: "Listen continuously for your assistant\u{2019}s custom name",
+                    control: Control::Switch,
+                },
+                Row {
+                    key: Key::VoiceTts,
+                    title: "Speak replies aloud",
+                    subtitle: "Read assistant answers using Windows speech synthesis",
+                    control: Control::Switch,
+                },
+                Row {
+                    key: Key::EditApiConfig,
+                    title: "API Key, URL, Model & Name",
+                    subtitle: "Set any OpenAI-compatible API, model, key and wake name",
+                    control: Control::Button("Open config\u{2026}"),
                 },
             ],
         },
@@ -1154,6 +1188,23 @@ fn listed(section: Section, settings: &Settings) -> Vec<Group> {
                 Group {
                     title: "Alerts",
                     rows: alerts,
+                },
+                Group {
+                    title: "Google Calendar",
+                    rows: vec![
+                        Row {
+                            key: Key::GoogleCalendarConnect,
+                            title: "Google Calendar account",
+                            subtitle: "Sync your agenda and let the assistant create Google events",
+                            control: Control::Button("Connect / Disconnect"),
+                        },
+                        Row {
+                            key: Key::EditCalendarConfig,
+                            title: "Google Calendar credentials or iCal",
+                            subtitle: "Edit Client ID/Secret or private iCal (.ics) URL",
+                            control: Control::Button("Open config\u{2026}"),
+                        },
+                    ],
                 },
                 Group {
                     title: "World Clocks",
@@ -1790,6 +1841,8 @@ pub fn value(key: Key, settings: &Settings, starts_with_windows: bool) -> Value 
         Key::KeepChat => Value::Chosen(place(&KEEP, &settings.voice_keep_chat)),
         Key::UseSelection => Value::On(settings.voice_use_selection),
         Key::ReadNotifications => Value::On(settings.voice_read_notifications),
+        Key::VoiceWakeWord => Value::On(settings.voice_wake_word),
+        Key::VoiceTts => Value::On(settings.voice_tts),
         Key::BotShape => Value::Chosen(
             crate::bot::shapes()
                 .iter()
@@ -1810,6 +1863,9 @@ pub fn value(key: Key, settings: &Settings, starts_with_windows: bool) -> Value 
             glow if crate::bot::hex(glow).is_some() => 2,
             _ => 0,
         }),
+        Key::EditApiConfig | Key::GoogleCalendarConnect | Key::EditCalendarConfig => {
+            Value::On(false)
+        }
     }
 }
 
@@ -1961,6 +2017,8 @@ pub fn set(settings: &Settings, key: Key, value: Value) -> Settings {
         }
         (Key::UseSelection, Value::On(on)) => next.voice_use_selection = on,
         (Key::ReadNotifications, Value::On(on)) => next.voice_read_notifications = on,
+        (Key::VoiceWakeWord, Value::On(on)) => next.voice_wake_word = on,
+        (Key::VoiceTts, Value::On(on)) => next.voice_tts = on,
         (Key::BotShape, Value::Chosen(i)) => {
             if let Some(shape) = crate::bot::shapes().get(i) {
                 next.bot_shape = shape.id.clone();
@@ -2121,27 +2179,38 @@ mod tests {
                 .map(|(id, _)| *id)
                 .collect()
         };
-        // None installed: Automatic alone, and the row says so.
-        assert_eq!(ids(&[], "auto"), ["auto"]);
-        assert_eq!(
-            provider_names(&offered_providers(&[], "auto"), None),
-            ["None installed"]
-        );
+        // Custom API is always offered alongside Automatic.
+        assert_eq!(ids(&[], "auto"), ["auto", "api"]);
         // Those installed, in Settings' own order whatever order they were found in; Automatic names its AI.
-        assert_eq!(ids(&["agy", "claude"], "auto"), ["auto", "claude", "agy"]);
+        assert_eq!(
+            ids(&["agy", "claude"], "auto"),
+            ["auto", "api", "claude", "agy"]
+        );
         assert_eq!(
             provider_names(
                 &offered_providers(&["agy", "claude"], "auto"),
                 Some("claude")
             ),
-            ["Automatic (Claude Code)", "Claude Code", "Antigravity"]
+            [
+                "Automatic (Claude Code)",
+                "Custom API (Groq / Grok / OpenAI)",
+                "Claude Code",
+                "Antigravity"
+            ]
         );
         assert_eq!(
             provider_names(&offered_providers(&["agy"], "auto"), Some("agy")),
-            ["Automatic (Antigravity)", "Antigravity"]
+            [
+                "Automatic (Antigravity)",
+                "Custom API (Groq / Grok / OpenAI)",
+                "Antigravity"
+            ]
         );
         // One picked and since removed is still shown, so the row says what is set.
-        assert_eq!(ids(&["claude"], "codex"), ["auto", "claude", "codex"]);
+        assert_eq!(
+            ids(&["claude"], "codex"),
+            ["auto", "api", "claude", "codex"]
+        );
         // The same list is one list, however often it is asked for.
         let once = provider_names(&offered_providers(&["codex"], "auto"), Some("codex"));
         assert!(std::ptr::eq(

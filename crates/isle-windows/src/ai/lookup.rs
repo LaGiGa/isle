@@ -143,13 +143,13 @@ mod tests {
         }
         // Found (on Linux: none installed), kept and relied on.
         let found = looked().expect("looked for");
-        assert_eq!(found.len(), 3);
+        assert_eq!(found.len(), 4);
         assert!(!kept().looking);
         // Stale: still drawn, no longer relied on, looked for again.
         stale();
         assert!(looked().is_none());
-        assert_eq!(last_looked().len(), 3);
+        assert_eq!(last_looked().len(), 4);
         // A thread that may wait has its answer at once.
-        assert_eq!(found_now().len(), 3);
+        assert_eq!(found_now().len(), 4);
     }
 }

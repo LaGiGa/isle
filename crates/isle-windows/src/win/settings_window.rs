@@ -381,9 +381,13 @@ fn row_icon(key: Key) -> (&'static str, bool) {
         Key::AboutAi(_) => symbolic("isle-info-symbolic"),
         Key::Update => symbolic("isle-update-symbolic"),
         Key::BugReport => symbolic("isle-text"),
-        Key::VoiceAssistant | Key::VoiceProvider | Key::VoiceModel => {
-            symbolic("isle-sparkle-symbolic")
-        }
+        Key::VoiceAssistant
+        | Key::VoiceProvider
+        | Key::VoiceModel
+        | Key::VoiceWakeWord
+        | Key::VoiceTts
+        | Key::EditApiConfig => symbolic("isle-sparkle-symbolic"),
+        Key::GoogleCalendarConnect | Key::EditCalendarConfig => symbolic("isle-calendar"),
         Key::BotShape => symbolic("isle-image"),
         Key::BotColor | Key::BotGlow => symbolic("isle-sun-symbolic"),
         Key::TallNotifications | Key::TallNotificationsFit => symbolic("isle-bell"),

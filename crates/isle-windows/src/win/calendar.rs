@@ -275,6 +275,11 @@ impl Service {
             let _ = self.work.send(Work::Save(bytes));
         }
     }
+
+    /// Triggers an immediate reload of external calendars (Windows + Google Calendar).
+    pub(super) fn refresh(&self) {
+        let _ = self.work.send(Work::Again);
+    }
 }
 
 impl App {
@@ -886,6 +891,8 @@ fn run(
     };
     if let Some(store) = &store {
         read(store, span, &shared, window);
+    } else {
+        read_google_only(span, &shared, window);
     }
     // Turned down: asked again as the page asks for another span (another month, a new day) or is used while
     // they are kept away, so access allowed meanwhile in Windows' Settings counts without starting Isle again.
@@ -912,8 +919,12 @@ fn run(
             store = open_store(&again, &shared, window);
             stale |= store.is_some();
         }
-        if let (true, Some(store)) = (stale, &store) {
-            read(store, span, &shared, window);
+        if stale {
+            if let Some(store) = &store {
+                read(store, span, &shared, window);
+            } else {
+                read_google_only(span, &shared, window);
+            }
         }
     }
 }
@@ -954,15 +965,22 @@ fn open_store(
     }
 }
 
-/// Reads the span's events, and hands them to the island.
+/// Reads the span's events (Windows + Google Calendar), and hands them to the island.
 fn read(store: &AppointmentStore, span: (Wall, Wall), shared: &Mutex<Shared>, window: Window) {
-    let (access, events) = match fetch(store, span) {
+    let (mut access, mut events) = match fetch(store, span) {
         Ok(found) => found,
         // Calendar access turned off since: nothing of them is shown.
         Err(err) if err.code() == E_ACCESSDENIED => (Access::Denied, Vec::new()),
         // Windows' calendar service failing for a moment: what was read stays, until it changes again.
-        Err(_) => return,
+        Err(_) => (Access::Unavailable, Vec::new()),
     };
+    let settings = load_settings_for_calendar();
+    let gcal_configured = super::google_calendar::is_configured(&settings);
+    if gcal_configured {
+        let gcal_events = super::google_calendar::fetch_events(&settings, span.0, span.1);
+        events.extend(gcal_events);
+        access = Access::Read;
+    }
     // What changed is taken in: Windows keeps no list of it for Isle.
     if let Ok(reader) = store.ChangeTracker().and_then(|t| t.GetChangeReader()) {
         let _ = reader.AcceptChanges();
@@ -972,6 +990,28 @@ fn read(store: &AppointmentStore, span: (Wall, Wall), shared: &Mutex<Shared>, wi
         shared.events = Some(events);
     }
     window.tell();
+}
+
+/// Reads Google Calendar events even when Windows' own AppointmentStore is unavailable (unsigned builds or New Outlook).
+fn read_google_only(span: (Wall, Wall), shared: &Mutex<Shared>, window: Window) {
+    let settings = load_settings_for_calendar();
+    let gcal_configured = super::google_calendar::is_configured(&settings);
+    if !gcal_configured {
+        return;
+    }
+    let events = super::google_calendar::fetch_events(&settings, span.0, span.1);
+    if let Ok(mut shared) = shared.lock() {
+        shared.access = Access::Read;
+        shared.events = Some(events);
+    }
+    window.tell();
+}
+
+fn load_settings_for_calendar() -> crate::settings::Settings {
+    let path = super::paths::roaming().join("settings.json");
+    std::fs::read_to_string(path)
+        .map(|text| crate::settings::Settings::parse(&text))
+        .unwrap_or_default()
 }
 
 /// The calendars' colours, and the events of the span, each with its colour and its meeting link (looked for as

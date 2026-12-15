@@ -48,6 +48,7 @@ pub fn start(
     child: &Arc<Mutex<Option<Child>>>,
 ) -> Result<Box<dyn Engine>, String> {
     match request.provider {
+        Provider::Api => Ok(Box::new(super::api::Api::start(request)?)),
         Provider::Claude => Ok(Box::new(super::claude::Claude::start(request, child)?)),
         Provider::Codex => Ok(Box::new(super::codex::Codex::start(request, child)?)),
         Provider::Agy => Ok(Box::new(super::agy::Agy::start(request, child)?)),

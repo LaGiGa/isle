@@ -32,7 +32,13 @@ pub const ACTIONS: &[&str] = &[
 ];
 
 /// The kinds that only look, for the AI: `win::desk::tool` answers each with text.
-pub const TOOLS: &[&str] = &["find_apps", "top_processes", "chrome_profiles", "check"];
+pub const TOOLS: &[&str] = &[
+    "find_apps",
+    "top_processes",
+    "chrome_profiles",
+    "check",
+    "web_search",
+];
 
 /// The `volume` commands that are the desk's: which device plays, and the microphone. Its level and mute are Isle's.
 const SOUND_COMMANDS: [&str; 3] = ["output", "mic_mute", "mic_unmute"];
@@ -83,6 +89,8 @@ them); volume {command: mic_mute | mic_unmute}: the microphone\n\
 - terminal {command}: open a terminal with a command typed in, not run: the user presses Enter. Only for what the \
 user must do there themselves (an interactive program, signing in to a CLI)\n\
 These return their results to you (list them in actions with done false):\n\
+- web_search {query}: search the web right now and return the top results and snippets to you; use it whenever \
+asked about current events, facts, prices, weather, news or anything you want to research before answering\n\
 - find_apps {terms}: installed apps whose names contain any of terms; when none does (or without terms) the name \
 of every installed app, for you to pick the one that does what was asked. Whenever the user asks for an app by what \
 it does rather than its name, look with this first, then open the one found\n\
@@ -132,6 +140,14 @@ impl Outcome {
 /// What the island says while `call` (one of `TOOLS`) runs ("Looking through your apps…").
 pub fn describe(call: &Value) -> Option<String> {
     Some(match call["type"].as_str()? {
+        "web_search" => match call["query"]
+            .as_str()
+            .map(str::trim)
+            .filter(|q| !q.is_empty())
+        {
+            Some(query) => format!("Searching the web for \u{201c}{query}\u{201d}\u{2026}"),
+            None => "Searching the web\u{2026}".into(),
+        },
         "find_apps" => match words(&call["terms"]).first() {
             Some(term) => format!("Looking for an app for \u{201c}{term}\u{201d}\u{2026}"),
             None => "Looking through your apps\u{2026}".into(),

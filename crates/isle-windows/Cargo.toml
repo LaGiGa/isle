@@ -22,6 +22,7 @@ httparse.workspace = true
 md5.workspace = true
 qrcode.workspace = true
 subtle.workspace = true
+ureq.workspace = true
 
 # Everything that draws or talks to Windows; on Linux only the parts that are sums are built (and tested).
 [target.'cfg(windows)'.dependencies]
@@ -46,6 +47,8 @@ windows = { version = "0.101", features = [
     "Graphics_Effects",
     "Management_Deployment",
     "Media_Control",
+    "Media_Core",
+    "Media_SpeechSynthesis",
     # This PC's addresses, for the assistant's look at the network.
     "Networking",
     "Networking_Connectivity",

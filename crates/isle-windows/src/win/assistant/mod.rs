@@ -10,11 +10,13 @@
 mod act;
 mod agent;
 mod agy;
+pub(super) mod api;
 mod claude;
 mod codex;
 mod context;
 mod engine;
 pub(super) mod models;
+pub(super) mod web_search;
 
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -105,6 +107,8 @@ pub(super) struct Request {
     pub provider: Provider,
     pub launch: ai::Launch,
     pub model: String,
+    pub api: api::ApiConfig,
+    pub assistant_name: String,
     pub resume: Option<String>,
     /// Isle's job, put together by the worker when the AI starts or takes it with the first request.
     pub instructions: String,
@@ -185,6 +189,8 @@ pub struct Service {
     asked: String,
     /// A request asked before the AIs were looked for: asked once they are (`LOOKED`).
     waiting: Option<String>,
+    /// Start listening again once TTS finishes speaking (when the assistant asked a question back).
+    listen_after_tts: bool,
 }
 
 impl Service {
@@ -224,6 +230,7 @@ impl Service {
             sent: None,
             asked: String::new(),
             waiting: None,
+            listen_after_tts: false,
         }
     }
 
@@ -401,7 +408,11 @@ fn work(
         let job = !request.provider.takes_instructions() && request.asking.sent.is_none();
         if running.is_none() || job {
             let apps = super::desk::app_names();
-            request.instructions = ai::instructions(request.asking.notifications.is_some(), &apps);
+            request.instructions = ai::instructions_named(
+                &request.assistant_name,
+                request.asking.notifications.is_some(),
+                &apps,
+            );
         }
         if job {
             request.asking.job = request.instructions.clone();
@@ -554,7 +565,8 @@ impl App {
     /// or not: the island offers the sign-in). With none its ✦, its shortcut and its face stay away, as nothing
     /// would answer; they come by themselves once one is found.
     pub(super) fn assistant_usable(&self) -> bool {
-        self.settings.voice_assistant && !ai::installed_here().is_empty()
+        self.settings.voice_assistant
+            && (self.settings.api_ready() || !ai::installed_here().is_empty())
     }
 
     /// The closed island's sign that the assistant works: while a request is at work and its view is not open.
@@ -577,7 +589,7 @@ impl App {
     }
 
     /// The AIs were looked for: the assistant shows or goes with what was found.
-    fn assistant_presence(&mut self) {
+    pub(super) fn assistant_presence(&mut self) {
         let usable = self.assistant_usable();
         if self.island.set_voice_on(usable) {
             self.assistant_shortcut();
@@ -738,13 +750,32 @@ impl App {
         let ideas = crate::voice::IDEAS;
         match ask {
             Ask::Open => self.assistant_open(),
-            // The face too: on Windows a request is typed.
-            Ask::Type | Ask::Field | Ask::Face => {
+            Ask::Type | Ask::Field => {
+                self.speech.cancel_listen();
+                self.speech.stop_speaking();
                 if !self.island.voice.typing() {
                     self.island.voice.start_typing("");
                 }
                 self.take_keys();
                 self.refit();
+            }
+            Ask::Face => {
+                if self.settings.api_ready() && !self.island.voice.phase().working() {
+                    if self.speech.active_listening {
+                        self.speech.cancel_listen();
+                        self.island.voice.start_typing("");
+                        self.take_keys();
+                        self.refit();
+                    } else {
+                        self.speech.listen_once();
+                    }
+                } else {
+                    if !self.island.voice.typing() {
+                        self.island.voice.start_typing("");
+                    }
+                    self.take_keys();
+                    self.refit();
+                }
             }
             Ask::Send => self.assistant_send(),
             Ask::Idea(index) => {
@@ -761,6 +792,9 @@ impl App {
             Ask::Run => self.assistant_answer_offer(true),
             Ask::Deny => self.assistant_answer_offer(false),
             Ask::Stop => {
+                self.speech.cancel_listen();
+                self.speech.stop_speaking();
+                self.assistant.listen_after_tts = false;
                 self.assistant.stop();
                 self.assistant_unoffer();
                 let report = Report {
@@ -947,29 +981,42 @@ impl App {
     /// Asks `text`, already in the conversation, of the AI picked from those `found`.
     fn ask_with(&mut self, text: String, found: &ai::lookup::Looked) {
         let (time, _) = now_and_today();
-        let picked = ai::pick(
-            &self.settings.voice_provider,
-            &found
-                .iter()
-                .map(|(f, _)| ai::known_of(*f))
-                .collect::<Vec<_>>(),
-        );
+        let mut all_found: Vec<ai::Found> = found.iter().map(|(f, _)| ai::known_of(*f)).collect();
+        if self.settings.api_ready() {
+            all_found.insert(
+                0,
+                ai::Found {
+                    provider: Provider::Api,
+                    installed: true,
+                    signed_in: true,
+                },
+            );
+        }
+        let picked = ai::pick(&self.settings.voice_provider, &all_found);
         let provider = match picked {
             Ok(provider) => provider,
             Err(failure) => {
                 let provider =
-                    Provider::from_id(&self.settings.voice_provider).unwrap_or(Provider::Claude);
+                    Provider::from_id(&self.settings.voice_provider).unwrap_or(Provider::Api);
                 show_failure(&self.assistant.shared, provider, failure);
                 self.assistant_message(0);
                 return;
             }
         };
-        let Some(launch) = found
-            .iter()
-            .find(|(f, _)| f.provider == provider)
-            .and_then(|(_, l)| l.clone())
-        else {
-            return;
+        let launch = if provider == Provider::Api {
+            ai::Launch {
+                program: PathBuf::new(),
+                before: Vec::new(),
+            }
+        } else {
+            let Some(launch) = found
+                .iter()
+                .find(|(f, _)| f.provider == provider)
+                .and_then(|(_, l)| l.clone())
+            else {
+                return;
+            };
+            launch
         };
         let model = self.assistant_model(provider);
         // Another AI picked: the conversation with the last one goes, and this one starts anew.
@@ -1029,6 +1076,12 @@ impl App {
             provider,
             launch,
             model,
+            api: api::ApiConfig {
+                base_url: self.settings.voice_api_url.clone(),
+                api_key: self.settings.voice_api_key.clone(),
+                model: self.settings.voice_api_model.clone(),
+            },
+            assistant_name: self.settings.assistant_display_name().to_owned(),
             resume,
             instructions: String::new(),
             prompt: String::new(),
@@ -1106,6 +1159,8 @@ impl App {
                     status: String::new(),
                     at: now,
                 });
+                self.assistant.listen_after_tts = report.listen && self.settings.voice_tts;
+                self.speech.speak(&report.reply);
             }
             self.assistant.chat.turns += 1;
             // What Isle knew is what the AI now knows.
@@ -1343,6 +1398,84 @@ impl App {
             ..Alert::default()
         });
     }
+
+    /// Handles events posted from `win::speech` (wake word, voice commands, mic state, TTS done).
+    pub(super) fn speech_message(&mut self) {
+        let events = self.speech.take_events();
+        for event in events {
+            match event {
+                super::speech::Event::WakeTriggered => {
+                    if !self.assistant_usable() {
+                        continue;
+                    }
+                    if self.island.state != State::Voice {
+                        self.assistant_open();
+                    }
+                    self.chime();
+                    let report = Report {
+                        phase: Phase::Listening,
+                        turn: self.assistant.handled,
+                        ..Report::default()
+                    };
+                    self.island.voice.set_report(report);
+                    self.refit();
+                }
+                super::speech::Event::ListeningStarted => {
+                    self.speech.active_listening = true;
+                    if self.island.state != State::Voice {
+                        self.assistant_open();
+                    }
+                    let report = Report {
+                        phase: Phase::Listening,
+                        turn: self.assistant.handled,
+                        ..Report::default()
+                    };
+                    self.island.voice.set_report(report);
+                    self.refit();
+                }
+                super::speech::Event::ListeningStopped => {
+                    self.speech.active_listening = false;
+                    if self.island.state == State::Voice
+                        && self.island.voice.phase() == Phase::Listening
+                    {
+                        self.island.voice.start_typing("");
+                        self.refit();
+                    }
+                }
+                super::speech::Event::Command(text) => {
+                    self.speech.active_listening = false;
+                    if !self.assistant_usable() {
+                        continue;
+                    }
+                    if self.island.state != State::Voice {
+                        self.assistant_open();
+                    }
+                    self.ask(text, true);
+                }
+                super::speech::Event::Error(err) => {
+                    self.speech.active_listening = false;
+                    if self.island.state == State::Voice {
+                        let report = Report {
+                            phase: Phase::Error,
+                            error: err,
+                            hint: "Check your microphone and API settings.".into(),
+                            turn: self.assistant.handled,
+                            ..Report::default()
+                        };
+                        self.island.voice.set_report(report);
+                        self.refit();
+                    }
+                }
+                super::speech::Event::TtsFinished => {
+                    if std::mem::take(&mut self.assistant.listen_after_tts)
+                        && self.assistant_usable()
+                    {
+                        self.speech.listen_once();
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// The user's Claude Code sign-in settings, in a file of Isle's own (as isled hands them over): on the command line
@@ -1360,6 +1493,11 @@ fn sign_in_file(local: &Path) -> Option<PathBuf> {
             None
         }
     }
+}
+
+/// Opens a URL or shell target using Windows `ShellExecuteW` (reused by OAuth loopback flow).
+pub(super) fn open_url_direct(url: &str) {
+    let _ = act::open(url);
 }
 
 /// Opens a console with `provider`'s CLI to sign in (`openSignIn`): it asks there, and Isle never handles the code.

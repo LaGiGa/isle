@@ -30,6 +30,7 @@ mod field;
 mod focus;
 mod fullscreen;
 mod glass;
+mod google_calendar;
 mod graphics;
 mod http;
 mod icons;
@@ -51,6 +52,7 @@ mod settings_window;
 mod shelf;
 mod shortcuts;
 mod space;
+mod speech;
 mod text;
 mod theme;
 mod toasts;
@@ -225,6 +227,7 @@ struct App {
     call: call::Service,
     agents: agents::Agents,
     assistant: assistant::Service,
+    speech: speech::Service,
     /// The first half of a character typed in two (outside Unicode's first plane).
     high_surrogate: Option<u16>,
     /// The song last told of (its title and artist), so a new one is alerted once.
@@ -487,6 +490,7 @@ unsafe fn start() -> windows::core::Result<App> {
     let call = call::Service::start(hwnd, settings.call_activity);
     let agents = agents::Agents::start(hwnd);
     let assistant = assistant::Service::start(hwnd, &dir);
+    let speech = speech::Service::start(hwnd, &settings);
     let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
     let mut app = App {
         settings,
@@ -514,6 +518,7 @@ unsafe fn start() -> windows::core::Result<App> {
         call,
         agents,
         assistant,
+        speech,
         high_surrogate: None,
         told_song: None,
         song_waiting: None,
@@ -1172,6 +1177,10 @@ impl App {
                 self.assistant_message(wparam.0);
                 done
             }
+            speech::MESSAGE => {
+                self.speech_message();
+                done
+            }
             assistant::models::MESSAGE => {
                 self.models_message();
                 done
@@ -1611,6 +1620,7 @@ impl App {
                 (None, Then::Nothing)
             }
             WM_DESTROY => {
+                self.speech.shutdown();
                 unsafe { PostQuitMessage(0) };
                 done
             }
@@ -2222,11 +2232,23 @@ impl App {
             &next.bot_color,
             &next.bot_glow,
             &next.voice_shortcut,
+            &next.voice_api_url,
+            &next.voice_api_key,
+            &next.voice_api_model,
+            &next.assistant_name,
+            next.voice_wake_word,
+            next.voice_tts,
         ) != (
             &self.settings.bot_shape,
             &self.settings.bot_color,
             &self.settings.bot_glow,
             &self.settings.voice_shortcut,
+            &self.settings.voice_api_url,
+            &self.settings.voice_api_key,
+            &self.settings.voice_api_model,
+            &self.settings.assistant_name,
+            self.settings.voice_wake_word,
+            self.settings.voice_tts,
         );
         let shortcut = (&next.voice_shortcut, next.voice_assistant)
             != (&self.settings.voice_shortcut, self.settings.voice_assistant);
@@ -2235,6 +2257,8 @@ impl App {
         if bot {
             self.island.voice.set_look(&self.settings);
             decision::set_bot_look(&self.settings);
+            self.speech.update(&self.settings);
+            self.assistant_presence();
         }
         if shortcut {
             self.assistant_shortcut();

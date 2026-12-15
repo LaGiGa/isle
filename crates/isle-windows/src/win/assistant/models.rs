@@ -414,6 +414,9 @@ fn own(provider: Provider) -> Option<String> {
 /// worked out on the assistant's worker: a pick the plan lacks is told of, once (`MESSAGE`), and the AI's list is
 /// looked at again as it is due.
 pub(super) fn resolve(request: &mut Request) {
+    if request.provider == Provider::Api {
+        return;
+    }
     load();
     let provider = request.provider;
     let picked = std::mem::take(&mut request.model);

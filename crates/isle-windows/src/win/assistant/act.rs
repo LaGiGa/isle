@@ -412,11 +412,38 @@ impl App {
                         .own
                         .events()
                         .iter()
-                        .find(|event| event.id == id);
+                        .find(|event| event.id == id)
+                        .cloned();
                     let when = event
+                        .as_ref()
                         .and_then(|event| event.start.clone())
                         .unwrap_or_else(|| "all day".into());
-                    done(format!("added as [#{id}] on {}, {when}", text("date")))
+                    let mut note = format!("added as [#{id}] on {}, {when}", text("date"));
+                    if let Some(ev) = event
+                        && super::super::google_calendar::is_connected()
+                    {
+                        match super::super::google_calendar::create_event(
+                            &self.settings,
+                            &ev.title,
+                            &ev.date,
+                            ev.start.as_deref(),
+                            ev.end.as_deref(),
+                        ) {
+                            Ok(_) => {
+                                // Remove local duplicate since Google Calendar now owns the event, and refresh.
+                                self.calendar_remove(id);
+                                self.calendar.refresh();
+                                note = format!(
+                                    "created in Google Calendar on {}, {when} ({})",
+                                    ev.date, ev.title
+                                );
+                            }
+                            Err(err) => {
+                                note.push_str(&format!(" (Google Calendar sync failed: {err})"));
+                            }
+                        }
+                    }
+                    done(note)
                 }
                 Err(why) => failed(why),
             },

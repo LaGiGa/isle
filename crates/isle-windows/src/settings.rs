@@ -240,6 +240,25 @@ pub struct Settings {
     pub voice_claude_model: String,
     pub voice_codex_model: String,
     pub voice_agy_model: String,
+    /// OpenAI-compatible HTTP API settings (Groq, xAI Grok, OpenAI, OpenRouter, Gemini, Ollama, etc.).
+    pub voice_api_url: String,
+    pub voice_api_key: String,
+    pub voice_api_model: String,
+    /// Custom name / wake word for the assistant (e.g. "Isle", "Jarvis", "Ayla").
+    pub assistant_name: String,
+    /// Continuous wake-word listening on the microphone.
+    pub voice_wake_word: bool,
+    /// Speak assistant replies aloud via Windows TTS.
+    pub voice_tts: bool,
+    /// Optional separate Whisper-compatible STT endpoint (empty = uses `{voice_api_url}/audio/transcriptions`).
+    pub voice_stt_url: String,
+    /// Whisper STT model name (default: "whisper-large-v3-turbo" for Groq).
+    pub voice_stt_model: String,
+    /// Google Calendar integration: private iCal (.ics) URL for instant read-only sync, and OAuth 2.0 Desktop
+    /// credentials for full read + automatic event creation.
+    pub google_calendar_ics_url: String,
+    pub google_calendar_client_id: String,
+    pub google_calendar_client_secret: String,
     pub voice_language: String,
     pub voice_keep_chat: String,
     pub voice_use_selection: bool,
@@ -341,7 +360,18 @@ impl Default for Settings {
             voice_claude_model: "sonnet".into(),
             voice_codex_model: String::new(),
             voice_agy_model: "gemini-3.8-flash-low".into(),
-            voice_language: String::new(),
+            voice_api_url: "https://api.groq.com/openai/v1".into(),
+            voice_api_key: String::new(),
+            voice_api_model: "llama-3.3-70b-versatile".into(),
+            assistant_name: "Isle".into(),
+            voice_wake_word: false,
+            voice_tts: true,
+            voice_stt_url: String::new(),
+            voice_stt_model: "whisper-large-v3-turbo".into(),
+            google_calendar_ics_url: String::new(),
+            google_calendar_client_id: String::new(),
+            google_calendar_client_secret: String::new(),
+            voice_language: "pt".into(),
             voice_keep_chat: "day".into(),
             voice_use_selection: false,
             voice_read_notifications: false,
@@ -357,11 +387,29 @@ impl Settings {
     /// The model picked for `provider` ("claude"…), "" for its own default.
     pub fn model_for(&self, provider: &str) -> &str {
         match provider {
+            "api" => &self.voice_api_model,
             "claude" => &self.voice_claude_model,
             "codex" => &self.voice_codex_model,
             "agy" => &self.voice_agy_model,
             _ => "",
         }
+    }
+
+    /// Whether the custom OpenAI-compatible API is ready to use (has a URL, model, and either an API key or a
+    /// local endpoint such as Ollama).
+    pub fn api_ready(&self) -> bool {
+        let url = self.voice_api_url.trim();
+        let key = self.voice_api_key.trim();
+        let is_local = url.starts_with("http://localhost")
+            || url.starts_with("http://127.0.0.1")
+            || url.starts_with("http://[::1]");
+        !url.is_empty() && (!key.is_empty() || is_local)
+    }
+
+    /// The assistant's display / wake name, falling back to "Isle" if blank.
+    pub fn assistant_display_name(&self) -> &str {
+        let trimmed = self.assistant_name.trim();
+        if trimmed.is_empty() { "Isle" } else { trimmed }
     }
 
     /// From `text`: what it has, the rest at its defaults; anything that isn't settings, all at their defaults.
@@ -926,6 +974,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_file_that_cannot_be_read_is_never_saved_over() {
         use std::os::unix::fs::PermissionsExt;

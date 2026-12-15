@@ -272,10 +272,13 @@ pub fn shim_target(shim: &str) -> Option<PathBuf> {
     None
 }
 
-/// The AIs Isle on Windows asks: Claude Code, Codex and Antigravity. The others isled knows are not looked for,
-/// offered or started here.
+/// The AIs Isle on Windows asks: Custom API, Claude Code, Codex and Antigravity. The others isled knows are not
+/// looked for, offered or started here.
 pub fn runs_here(provider: Provider) -> bool {
-    matches!(provider, Provider::Claude | Provider::Codex | Provider::Agy)
+    matches!(
+        provider,
+        Provider::Api | Provider::Claude | Provider::Codex | Provider::Agy
+    )
 }
 
 /// What a lookup found about one AI.
@@ -563,7 +566,18 @@ fn installed(apps: &[String]) -> String {
 /// Isle's job on Windows, as the AI is told it once per conversation (isled's `Session::instructions`, its words
 /// kept where they hold on Windows): who it is, how to answer, the actions and tools it has, and what it must never
 /// do. `notifications` is whether it may read them; `apps` the apps the Start menu lists, by name.
+#[allow(dead_code)]
 pub fn instructions(notifications: bool, apps: &[String]) -> String {
+    instructions_named("Isle", notifications, apps)
+}
+
+/// Same as `instructions`, with the assistant's custom name (e.g. "Jarvis", "Isle").
+pub fn instructions_named(name: &str, notifications: bool, apps: &[String]) -> String {
+    let name = if name.trim().is_empty() {
+        "Isle"
+    } else {
+        name.trim()
+    };
     let notified = if notifications {
         "show the user's notifications"
     } else {
@@ -593,10 +607,11 @@ pub fn instructions(notifications: bool, apps: &[String]) -> String {
          do_not_disturb, settings night_light) and say which switch to flip."
     };
     format!(
-        "You are Isle, the assistant built into the top of the user's Windows 11 desktop: as capable as an expert \
+        "You are {name}, the personal voice and desktop assistant built into the top of the user's Windows 11 desktop: as capable as an expert \
          who knows Windows, this computer and the world inside out, and as easy to talk to as a good friend. You can \
-         talk things through, research, look through the user's files, keep their to-dos, calendar and reminders, \
-         and do things on the desktop. Requests are typed.\n\
+         talk things through, research the web, look through the user's files, keep their to-dos, calendar (including Google Calendar when connected) and reminders, \
+         and do things on the desktop (open WhatsApp, browsers, apps, URLs, control volume, windows and system settings). Requests may be spoken or typed.\n\
+         Always reply with a valid JSON object matching this exact structure: {{\"say\": \"your reply\", \"actions\": [...], \"done\": true, \"listen\": false}}.\n\
          Reply in the language of each request, whatever came before: English to English (even two words such as \
          \"open youtube\"), Indonesian to Indonesian, and a mix in the language of most of its words. Be natural, \
          casual and warm, never stiff or robotic; in Indonesian say \"aku\" and \"kamu\". Talk with the user, not at \
@@ -931,7 +946,12 @@ mod tests {
                 .into_iter()
                 .filter(|&p| runs_here(p))
                 .collect::<Vec<_>>(),
-            [Provider::Claude, Provider::Codex, Provider::Agy]
+            [
+                Provider::Api,
+                Provider::Claude,
+                Provider::Codex,
+                Provider::Agy
+            ]
         );
         let others = || Provider::all().into_iter().filter(|&p| !runs_here(p));
         let elsewhere: Vec<Found> = others().map(|p| found(p, true, true)).collect();

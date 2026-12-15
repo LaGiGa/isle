@@ -9,6 +9,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     Agy,
+    Api,
     Claude,
     Codex,
     Grok,
@@ -22,7 +23,8 @@ pub enum Provider {
 /// its CLI no such choice), it thinks as the model does by default.
 pub const EFFORT: &str = "medium";
 
-const AUTO: [Provider; 6] = [
+const AUTO: [Provider; 7] = [
+    Provider::Api,
     Provider::Claude,
     Provider::Codex,
     Provider::Grok,
@@ -36,6 +38,7 @@ impl Provider {
     pub fn id(self) -> &'static str {
         match self {
             Provider::Agy => "agy",
+            Provider::Api => "api",
             Provider::Claude => "claude",
             Provider::Codex => "codex",
             Provider::Grok => "grok",
@@ -48,6 +51,7 @@ impl Provider {
     pub fn name(self) -> &'static str {
         match self {
             Provider::Agy => "Antigravity",
+            Provider::Api => "Custom API",
             Provider::Claude => "Claude Code",
             Provider::Codex => "Codex",
             Provider::Grok => "Grok",
@@ -60,6 +64,7 @@ impl Provider {
     pub fn command(self) -> &'static str {
         match self {
             Provider::Agy => "agy",
+            Provider::Api => "",
             Provider::Claude => "claude",
             Provider::Codex => "codex",
             Provider::Grok => "grok",
@@ -81,6 +86,7 @@ impl Provider {
     pub fn sign_in_command(self) -> &'static str {
         match self {
             Provider::Agy => "agy",
+            Provider::Api => "",
             Provider::Claude => "claude",
             Provider::Codex => "codex login",
             Provider::Grok => "grok login",
@@ -102,7 +108,7 @@ impl Provider {
     }
 
     /// Every provider, in "auto" order.
-    pub fn all() -> [Provider; 6] {
+    pub fn all() -> [Provider; 7] {
         AUTO
     }
 }

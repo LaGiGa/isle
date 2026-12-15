@@ -487,7 +487,16 @@ impl VoiceView {
         let t = start.elapsed().as_secs_f64();
         let dt = (t - self.last_tick).clamp(0.0, 0.1);
         self.last_tick = t;
-        self.mic_target *= (-dt * MIC_FADE).exp();
+        if self.phase == Phase::Listening {
+            let live = super::speech::Service::mic_level();
+            if live > self.mic_target {
+                self.mic_target = live;
+            } else {
+                self.mic_target *= (-dt * MIC_FADE).exp();
+            }
+        } else {
+            self.mic_target *= (-dt * MIC_FADE).exp();
+        }
         let rate = if self.mic_target > self.mic {
             MIC_ATTACK
         } else {

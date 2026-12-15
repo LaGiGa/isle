@@ -47,6 +47,7 @@ impl Installed for Provider {
     fn signed_in(self) -> bool {
         match self {
             Provider::Agy => agy::signed_in(),
+            Provider::Api => false,
             Provider::Claude => super::claude::signed_in(),
             Provider::Codex => {
                 super::codex::user_auth().exists()
@@ -182,6 +183,7 @@ impl Brain {
         })?;
         Ok(match provider {
             Provider::Agy => Brain::Agy(Agy::start_program(&program, model, resume, workspace)?),
+            Provider::Api => anyhow::bail!("Custom API is not supported in isled"),
             Provider::Claude => Brain::Claude(Claude::start(
                 &program,
                 model,
@@ -261,6 +263,7 @@ impl Brain {
     pub fn forget(provider: Provider, id: &str) {
         match provider {
             Provider::Agy => agy::forget(id),
+            Provider::Api => {}
             Provider::Claude => super::claude::forget(id),
             Provider::Codex => super::codex::forget(id),
             Provider::Grok => super::grok::forget(id),
