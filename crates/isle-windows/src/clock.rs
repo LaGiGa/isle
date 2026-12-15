@@ -4,11 +4,6 @@
 //! The island's clock as words, as the GNOME island writes it (gnome-extension/src/format.js): "18:06", or "6:06"
 //! and "PM" beside it with a 12-hour clock; the day as "Thu 26", and in the open island's header "Thu 26 Nov".
 
-const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
 /// A moment as the clock needs it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Moment {
@@ -120,16 +115,20 @@ pub fn steady(time: &str) -> String {
 
 /// "Thu 26", before the time on the closed island, and in the open island's header where "Thu 26 Nov" has no room.
 pub fn short_day(at: Moment) -> String {
-    format!("{} {}", DAYS[at.weekday as usize % 7], at.day)
+    format!(
+        "{} {}",
+        crate::i18n::weekday_short(at.weekday as usize),
+        at.day
+    )
 }
 
 /// "Thu 26 Nov", in the open island's header.
 pub fn long_day(at: Moment) -> String {
     format!(
         "{} {} {}",
-        DAYS[at.weekday as usize % 7],
+        crate::i18n::weekday_short(at.weekday as usize),
         at.day,
-        MONTHS[(at.month as usize + 11) % 12]
+        crate::i18n::month_short((at.month as usize + 11) % 12)
     )
 }
 

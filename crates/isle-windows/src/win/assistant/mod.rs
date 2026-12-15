@@ -17,6 +17,8 @@ mod context;
 mod engine;
 pub(super) mod models;
 pub(super) mod web_search;
+mod speech;
+pub(super) use speech::{MESSAGE as SPEECH_MESSAGE, TALK_HOTKEY};
 
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -191,6 +193,10 @@ pub struct Service {
     waiting: Option<String>,
     /// Start listening again once TTS finishes speaking (when the assistant asked a question back).
     listen_after_tts: bool,
+    /// Listening to what is said (the talk shortcut), until it is heard.
+    listening: Option<Arc<speech::Listening>>,
+    /// Whether the talk shortcut is registered.
+    talk_shortcut: bool,
 }
 
 impl Service {
@@ -231,6 +237,8 @@ impl Service {
             asked: String::new(),
             waiting: None,
             listen_after_tts: false,
+            listening: None,
+            talk_shortcut: false,
         }
     }
 
@@ -711,6 +719,12 @@ impl App {
             }
             self.assistant.shortcut = false;
         }
+        if self.assistant.talk_shortcut {
+            unsafe {
+                let _ = UnregisterHotKey(Some(self.island.hwnd), TALK_HOTKEY as i32);
+            }
+            self.assistant.talk_shortcut = false;
+        }
     }
 
     /// The shortcut, registered with Windows as Settings has it (none while the assistant is off).
@@ -725,6 +739,17 @@ impl App {
                 RegisterHotKey(
                     Some(self.island.hwnd),
                     HOTKEY as i32,
+                    HOT_KEY_MODIFIERS(modifiers) | MOD_NOREPEAT,
+                    key,
+                )
+            }
+            .is_ok();
+        }
+        if let Some((modifiers, key)) = crate::voice::shortcut(&self.settings.voice_talk_shortcut) {
+            self.assistant.talk_shortcut = unsafe {
+                RegisterHotKey(
+                    Some(self.island.hwnd),
+                    TALK_HOTKEY as i32,
                     HOT_KEY_MODIFIERS(modifiers) | MOD_NOREPEAT,
                     key,
                 )
@@ -1400,7 +1425,7 @@ impl App {
     }
 
     /// Handles events posted from `win::speech` (wake word, voice commands, mic state, TTS done).
-    pub(super) fn speech_message(&mut self) {
+    pub(super) fn voice_speech_message(&mut self) {
         let events = self.speech.take_events();
         for event in events {
             match event {

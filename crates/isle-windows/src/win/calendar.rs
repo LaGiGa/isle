@@ -166,6 +166,8 @@ type Week = (u32, &'static [u32]);
 struct Shared {
     access: Access,
     events: Option<Vec<Appointment>>,
+    /// The online calendars' events (their iCal links), as last read.
+    online: Option<Vec<Appointment>>,
     cities: Option<Vec<City>>,
     week: Option<Week>,
 }
@@ -179,7 +181,16 @@ enum Work {
     Again,
     /// Isle's own events, to be written to their file.
     Save(Vec<u8>),
+    /// The online calendars' links (Settings → Calendar), read now and every ONLINE_EVERY.
+    Links(Vec<String>),
 }
+
+/// How often the online calendars are read again.
+const ONLINE_EVERY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+/// How long one may take to answer.
+const ONLINE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
+/// The online calendars' events' colour (Google Calendar's blue).
+const ONLINE_COLOR: [u8; 3] = [3, 155, 229];
 
 /// An event's alarm, as planned: its occurrence (`occurrence`, the alert's id, so the alert at the start takes
 /// the place of the one before it), which of its two alarms, and when.
@@ -204,6 +215,10 @@ pub struct Service {
     writable: bool,
     /// The span of Windows' calendars last asked for.
     span: (Wall, Wall),
+    /// Windows' calendars' events and the online calendars', as last handed over: the page shows both.
+    windows_events: Vec<Appointment>,
+    online_events: Vec<Appointment>,
+    windows_access: Access,
     /// Windows' additional clocks, shown while Settings says so.
     cities: Vec<City>,
     /// The week's first day and days of rest, as Windows' region has them.
@@ -249,6 +264,9 @@ impl Service {
             loaded: None,
             writable,
             span,
+            windows_events: Vec::new(),
+            online_events: Vec::new(),
+            windows_access: Access::default(),
             cities: Vec::new(),
             week: week(),
             alarmed: HashSet::new(),
@@ -608,14 +626,36 @@ impl App {
             _ => {}
         }
         let mut changed = false;
-        let (access, events, cities, week) = match self.calendar.shared.lock() {
+        let (access, windows_events, online, cities, week) = match self.calendar.shared.lock() {
             Ok(mut shared) => (
                 shared.access,
                 shared.events.take(),
+                shared.online.take(),
                 shared.cities.take(),
                 shared.week.take(),
             ),
             Err(_) => return,
+        };
+        self.calendar.windows_access = access;
+        let mut merged = None;
+        if let Some(events) = windows_events {
+            self.calendar.windows_events = events;
+            merged = Some(());
+        }
+        if let Some(events) = online {
+            self.calendar.online_events = events;
+            merged = Some(());
+        }
+        let events = merged.map(|()| {
+            let mut all = self.calendar.windows_events.clone();
+            all.extend(self.calendar.online_events.iter().cloned());
+            all
+        });
+        // With an online calendar, the page reads events even where Windows' own are out of reach.
+        let access = if !self.settings.calendar_links.is_empty() && access != Access::Read {
+            Access::Read
+        } else {
+            access
         };
         if let Some(week) = week {
             self.calendar.week = week;
@@ -641,6 +681,7 @@ impl App {
         if !self.calendar.started {
             self.calendar.started = true;
             self.calendar_next_day();
+            self.calendar_links();
         }
         self.calendar_plan();
         if changed {
@@ -675,6 +716,14 @@ impl App {
         if self.island.state == State::Open && self.island.page() == Kind::Calendar {
             self.island.changed(&self.graphics, &self.settings);
         }
+    }
+
+    /// The online calendars' links as Settings has them now: read at once.
+    pub(super) fn calendar_links(&mut self) {
+        let _ = self
+            .calendar
+            .work
+            .send(Work::Links(self.settings.calendar_links.clone()));
     }
 
     /// Settings changed: the alarms as they say now, the world clocks shown or not.
@@ -897,20 +946,52 @@ fn run(
     // Turned down: asked again as the page asks for another span (another month, a new day) or is used while
     // they are kept away, so access allowed meanwhile in Windows' Settings counts without starting Isle again.
     let retry = ready && store.is_none() && packaged();
-    while let Ok(first) = inbox.recv() {
+    // The online calendars: their links, what each answered last, and when they are read again.
+    let mut links: Vec<String> = Vec::new();
+    let mut feeds: HashMap<String, String> = HashMap::new();
+    let mut next_read = std::time::Instant::now() + ONLINE_EVERY;
+    loop {
+        let wait = next_read.saturating_duration_since(std::time::Instant::now());
+        let first = match inbox.recv_timeout(wait) {
+            Ok(first) => Some(first),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         // All that came meanwhile, at once: one read, one write.
         let (mut stale, mut asked, mut save) = (false, false, None);
-        for work in std::iter::once(first).chain(inbox.try_iter()) {
+        let mut online_stale = false;
+        let mut fetch_now = first.is_none();
+        for work in first.into_iter().chain(inbox.try_iter()) {
             match work {
                 Work::Span(begin, end) => {
                     stale |= (begin, end) != span;
+                    online_stale |= (begin, end) != span;
                     asked = true;
                     span = (begin, end);
                 }
                 Work::Changed => stale = true,
                 Work::Again => (stale, asked) = (true, true),
                 Work::Save(bytes) => save = Some(bytes),
+                Work::Links(new) => {
+                    if new != links {
+                        links = new;
+                        feeds.retain(|link, _| links.contains(link));
+                        fetch_now = true;
+                    }
+                }
             }
+        }
+        if fetch_now {
+            next_read = std::time::Instant::now() + ONLINE_EVERY;
+            fetch_online(&links, &mut feeds);
+            online_stale = true;
+        }
+        if online_stale {
+            let events = online_events(&links, &feeds, span);
+            if let Ok(mut shared) = shared.lock() {
+                shared.online = Some(events);
+            }
+            window.tell();
         }
         if let Some(bytes) = save {
             let _ = rules::write(&path, &bytes);
@@ -927,6 +1008,99 @@ fn run(
             }
         }
     }
+}
+
+/// Each online calendar's iCal file, read again; one that can't be read keeps what it gave last.
+fn fetch_online(links: &[String], feeds: &mut HashMap<String, String>) {
+    if links.is_empty() {
+        return;
+    }
+    let Some(client) = super::http::client() else {
+        return;
+    };
+    for link in links {
+        let url = crate::ics::fetch_url(link);
+        match super::http::get(
+            &client,
+            &url,
+            &[("Accept", "text/calendar")],
+            ONLINE_TIMEOUT,
+        ) {
+            Ok(reply) if reply.ok() && reply.body.contains("BEGIN:VCALENDAR") => {
+                feeds.insert(link.clone(), reply.body);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The online calendars' events in the span, on the wall clock here.
+fn online_events(
+    links: &[String],
+    feeds: &HashMap<String, String>,
+    (begin, end): (Wall, Wall),
+) -> Vec<Appointment> {
+    let local = jiff::tz::TimeZone::system();
+    let instant = |at: Wall| {
+        let (day, hour, minute, second, _) = rules::civil(at);
+        let date = jiff::civil::Date::new(day.year as i16, day.month as i8, day.day as i8).ok()?;
+        let civil = date.at(hour as i8, minute as i8, second as i8, 0);
+        local.to_ambiguous_timestamp(civil).compatible().ok()
+    };
+    let (Some(from), Some(to)) = (instant(begin), instant(end)) else {
+        return Vec::new();
+    };
+    let wall = |when: crate::ics::When| -> Option<Wall> {
+        match when {
+            crate::ics::When::Day(date) => Some(
+                Day::new(
+                    i32::from(date.year()),
+                    date.month() as u32,
+                    date.day() as u32,
+                )?
+                .start(),
+            ),
+            crate::ics::When::At(at) => {
+                let there = local.to_datetime(at);
+                let day = Day::new(
+                    i32::from(there.year()),
+                    there.month() as u32,
+                    there.day() as u32,
+                )?;
+                Some(rules::wall(
+                    day,
+                    there.hour() as u32,
+                    there.minute() as u32,
+                    there.second() as u32,
+                    0,
+                ))
+            }
+        }
+    };
+    let mut events = Vec::new();
+    for (place, link) in links.iter().enumerate() {
+        let Some(text) = feeds.get(link) else {
+            continue;
+        };
+        for occurrence in crate::ics::occurrences(text, from, to, &local) {
+            let (Some(start), Some(end)) = (wall(occurrence.start), wall(occurrence.end)) else {
+                continue;
+            };
+            events.push(Appointment {
+                id: format!("online{place}\n{}", occurrence.id),
+                title: occurrence.title,
+                start,
+                end: end.max(start),
+                color: ONLINE_COLOR,
+                link: rules::meeting_link(occurrence.texts.iter().map(String::as_str)),
+                cancelled: false,
+            });
+            if events.len() >= MOST_EVENTS as usize {
+                return events;
+            }
+        }
+    }
+    events
 }
 
 /// Windows' calendars, read only, followed as they change; or why not.

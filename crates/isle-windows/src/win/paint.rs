@@ -315,7 +315,18 @@ impl Text {
         }
     }
 
+    /// `words` laid out on one line, in the user's language (`crate::i18n`).
     pub fn new(
+        graphics: &Graphics,
+        words: &str,
+        format: &IDWriteTextFormat3,
+        spacing: f64,
+    ) -> Result<Self> {
+        Self::raw(graphics, &crate::i18n::tr(words), format, spacing)
+    }
+
+    /// As `new`, the words as they are (what the user typed).
+    pub fn raw(
         graphics: &Graphics,
         words: &str,
         format: &IDWriteTextFormat3,

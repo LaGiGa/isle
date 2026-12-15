@@ -146,6 +146,12 @@ pub struct Settings {
     pub small_tab: bool,
     /// The display it is on (`island-monitor`).
     pub island_monitor: Monitor,
+    /// With `island_monitor` on the main display: 0 for Windows' main one, else the nth display from the left.
+    pub island_display: u8,
+    /// The language of Isle's words: "" for Windows' own, "pt-BR" or "en" (`crate::i18n`).
+    pub language: String,
+    /// Online calendars read by their iCal links (Google Calendar's secret address), beside Isle's own events.
+    pub calendar_links: Vec<String>,
     /// Each page's shortcut, by the page's name ("music": "Ctrl+Alt+M"); none at first (`shortcut-music`…).
     pub shortcuts: std::collections::BTreeMap<String, String>,
     /// Looking for a new version of Isle once a day.
@@ -236,6 +242,8 @@ pub struct Settings {
     /// whether the selection and the notifications go with a request, and the bot's shape, colour and glow.
     pub voice_assistant: bool,
     pub voice_shortcut: String,
+    /// The shortcut that opens the assistant listening (Windows' own speech recognition); "" for none.
+    pub voice_talk_shortcut: String,
     pub voice_provider: String,
     pub voice_claude_model: String,
     pub voice_codex_model: String,
@@ -274,6 +282,10 @@ pub struct Settings {
 
 /// The assistant's shortcut at first: GNOME's Super+I, with Alt, as Windows keeps Win+I for its own Settings.
 pub const VOICE_SHORTCUT: &str = "Win+Alt+I";
+/// The shortcut that opens the assistant listening, at first.
+pub const VOICE_TALK_SHORTCUT: &str = "Win+Alt+V";
+/// The most online calendars kept.
+pub const MOST_CALENDAR_LINKS: usize = 8;
 
 /// `level` as the top bar's slider keeps it: 0 to 100, in steps of 5 (prefs.js's `topBarRow`).
 pub fn top_bar(level: u8) -> u8 {
@@ -306,6 +318,9 @@ impl Default for Settings {
             auto_hide_delay_s: 3,
             small_tab: false,
             island_monitor: Monitor::Primary,
+            island_display: 0,
+            language: String::new(),
+            calendar_links: Vec::new(),
             shortcuts: Default::default(),
             check_updates: true,
             event_alerts: true,
@@ -356,6 +371,7 @@ impl Default for Settings {
             agents_announced: Vec::new(),
             voice_assistant: true,
             voice_shortcut: VOICE_SHORTCUT.into(),
+            voice_talk_shortcut: VOICE_TALK_SHORTCUT.into(),
             voice_provider: "auto".into(),
             voice_claude_model: "sonnet".into(),
             voice_codex_model: String::new(),
@@ -424,6 +440,11 @@ impl Settings {
         // 50 to 99 and 50 to 100, the second never before the first (the schema's ranges, prefs.js).
         settings.usage_warn = settings.usage_warn.clamp(50, 99);
         settings.usage_critical = settings.usage_critical.clamp(settings.usage_warn, 100);
+        settings.island_display = settings.island_display.min(4);
+        settings
+            .calendar_links
+            .retain(|link| crate::ics::link_ok(link));
+        settings.calendar_links.truncate(MOST_CALENDAR_LINKS);
         // One Isle on Windows doesn't ask (an older Isle's pick) is Automatic, as any value this Isle can't read.
         if !isle_assistant::provider::Provider::from_id(&settings.voice_provider)
             .is_some_and(crate::ai::runs_here)

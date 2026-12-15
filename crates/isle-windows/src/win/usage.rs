@@ -58,9 +58,6 @@ const AGY_VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 const ALERT_MS: u32 = 8000;
 /// Within this long, a reset is said by its time alone (alerts.js's `usage`: later today or tomorrow morning).
 const SOON_MS: i64 = 20 * 3600 * 1000;
-/// GLib's `%a`, as GNOME writes a day before a time.
-const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 enum Work {
     /// Settings changed (or Isle started): the plans to read and the marks to warn at.
     Settings(Config),
@@ -660,7 +657,10 @@ pub fn when(ms: i64, twelve: bool, now_ms: i64, ahead: bool) -> String {
     if alone {
         time
     } else {
-        format!("{} {time}", DAYS[usize::from(at.wDayOfWeek) % 7])
+        format!(
+            "{} {time}",
+            crate::i18n::weekday_short(usize::from(at.wDayOfWeek))
+        )
     }
 }
 

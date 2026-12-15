@@ -395,7 +395,7 @@ pub struct Island {
     hours: Hours,
     show_date: bool,
     now: Moment,
-    texts: Texts,
+    pub(super) texts: Texts,
     icons: Icons,
     pub home: HomePage,
     pub music: Music,
