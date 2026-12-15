@@ -6,6 +6,16 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.9] - 2026-12-15
+
+### Windows
+
+#### Added
+- Built-in visual Configuration Center ("Isle Studio") opened directly from Settings without editing JSON: 1-click AI provider presets (Groq, Google Gemini, xAI Grok, OpenAI, OpenRouter, Ollama), live API connection test, live Windows TTS voice test, live Google Calendar iCal validator & OAuth connect, quick contacts, app aliases, code editor approval toggles, and appearance controls.
+- Full user personalization: custom user name (`user_name`), assistant wake name (`assistant_name`), personality tone, weather city, and customizable "Bom dia" morning routine.
+- Live real-time research in `web_search`: weather (wttr.in), USD/EUR/BRL quotes (AwesomeAPI), crypto prices (CoinGecko), and general/product web search (DuckDuckGo + Wikipedia PT).
+- Native `send_whatsapp` and `send_email` actions with saved quick contacts (WhatsApp Desktop/Web and SMTP TLS or `mailto:` draft).
+
 ## [1.8.8] - 2026-12-15
 
 ### Windows

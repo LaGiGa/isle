@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Isle — Central do Assistente</title>
+<style>
+  :root {
+    --bg: #0e1015; --card: #161922; --sidebar: #12141c; --input: #0c0e14;
+    --border: #262b38; --fg: #f1f5f9; --muted: #94a3b8;
+    --primary: #6366f1; --primary-h: #818cf8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--fg); font-size: 13px; line-height: 1.45; }
+  .app { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+  @media (max-width: 720px) { .app { grid-template-columns: 1fr; } .side { display: flex; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); } }
+  .side { background: var(--sidebar); border-right: 1px solid var(--border); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 16px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+  .brand-dot { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg,#8b5cf6,#38bdf8); display: grid; place-items: center; font-weight: 700; color: #0b0c10; }
+  .brand h1 { font-size: 15px; font-weight: 700; }
+  .brand p { font-size: 11px; color: var(--muted); }
+  .nav { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; text-align: left; font-size: 13px; font-weight: 500; transition: 140ms; width: 100%; }
+  .nav:hover { background: rgba(255,255,255,0.05); color: var(--fg); }
+  .nav.active { background: var(--primary); color: #fff; }
+  .main { padding: 24px 28px; max-width: 820px; width: 100%; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+  .badge.ok { border-color: rgba(34,197,94,0.4); color: var(--ok); }
+  h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 16px; }
+  .pane { display: none; }
+  .pane.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .preset { padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--input); color: var(--fg); cursor: pointer; text-align: left; transition: 140ms; }
+  .preset:hover { border-color: var(--primary-h); }
+  .preset.active { border-color: var(--primary); background: rgba(99,102,241,0.14); }
+  .preset-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13.5px; }
+  .tag-free { font-size: 10.5px; padding: 2px 6px; border-radius: 6px; background: rgba(34,197,94,0.15); color: var(--ok); font-weight: 600; }
+  .preset-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  label.lbl { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], input[type=password], input[type=email], select {
+    width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--input); color: var(--fg); font-size: 13px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--primary); }
+  .mono { font-family: 'Cascadia Code', Consolas, monospace; font-size: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .row:last-child { border-bottom: none; padding-bottom: 0; }
+  .row:first-child { padding-top: 0; }
+  .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { padding: 8px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--input); color: var(--fg); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: 140ms; }
+  .btn:hover { border-color: var(--primary-h); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.primary:hover { background: var(--primary-h); }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .msg { font-size: 12px; margin-top: 8px; min-height: 18px; }
+  .msg.ok { color: var(--ok); } .msg.warn { color: var(--warn); } .msg.err { color: var(--err); } .msg.muted { color: var(--muted); }
+  .chip { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input); color: var(--fg); cursor: pointer; font-size: 12px; }
+  .chip.active, .chip:hover { border-color: var(--primary); background: rgba(99,102,241,0.16); }
+  .item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 9px; background: var(--input); border: 1px solid var(--border); margin-bottom: 6px; font-size: 12.5px; }
+  .del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; }
+  .del:hover { color: var(--err); }
+  input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+  details { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-dot">✦</div>
+      <div><h1>Isle Studio</h1><p>Configuração Visual</p></div>
+    </div>
+    <button class="nav active" onclick="tab('ai',this)">⚡ Inteligência Artificial</button>
+    <button class="nav" onclick="tab('voice',this)">🎙️ Nome & Voz</button>
+    <button class="nav" onclick="tab('comm',this)">💬 WhatsApp & E-mail</button>
+    <button class="nav" onclick="tab('cal',this)">📅 Google Agenda</button>
+    <button class="nav" onclick="tab('editors',this)">💻 Editores & Apelidos</button>
+    <button class="nav" onclick="tab('look',this)">🎨 Ilha & Aparência</button>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div id="status-summary" style="font-size:12px;color:var(--muted)">Carregando configurações do Isle…</div>
+      <span id="save-badge" class="badge">Pronto</span>
+    </div>
+
+    <!-- 1. INTELIGÊNCIA ARTIFICIAL -->
+    <section id="pane-ai" class="pane active">
+      <h2>Inteligência Artificial</h2>
+      <p class="sub">Escolha qual IA usar — o endereço e os modelos são preenchidos automaticamente. Só colar sua chave!</p>
+
+      <div class="grid3">
+        <button class="preset" data-p="groq" onclick="pickPreset('groq')">
+          <div class="preset-top"><span>Groq</span><span class="tag-free">Grátis</span></div>
+          <div class="preset-sub">Ultra rápida + Voz Whisper grátis</div>
+        </button>
+        <button class="preset" data-p="gemini" onclick="pickPreset('gemini')">
+          <div class="preset-top"><span>Google Gemini</span><span class="tag-free">Grátis</span></div>
+          <div class="preset-sub">Google AI Studio • Flash / Pro</div>
+        </button>
+        <button class="preset" data-p="grok" onclick="pickPreset('grok')">
+          <div class="preset-top"><span>xAI Grok</span></div>
+          <div class="preset-sub">api.x.ai • Grok 3 / Mini</div>
+        </button>
+        <button class="preset" data-p="openai" onclick="pickPreset('openai')">
+          <div class="preset-top"><span>OpenAI (ChatGPT)</span></div>
+          <div class="preset-sub">GPT-4.1 Mini / GPT-4o</div>
+        </button>
+        <button class="preset" data-p="openrouter" onclick="pickPreset('openrouter')">
+          <div class="preset-top"><span>OpenRouter</span><span class="tag-free">Grátis</span></div>
+          <div class="preset-sub">Vários modelos numa chave</div>
+        </button>
+        <button class="preset" data-p="ollama" onclick="pickPreset('ollama')">
+          <div class="preset-top"><span>Ollama Local</span></div>
+          <div class="preset-sub">Sem chave • 100% offline</div>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-weight:600">Usar API Personalizada como IA principal</div>
+            <div style="font-size:12px;color:var(--muted)">Ativa a API escolhida acima no lugar de CLIs locais.</div>
+          </div>
+          <input type="checkbox" id="f-use-api" onchange="saveNow()">
+        </div>
+
+        <div style="margin-top:12px">
+          <label class="lbl">Sua Chave de API (API Key)</label>
+          <div class="flex">
+            <input type="password" id="f-api-key" class="mono" style="flex:1;min-width:200px" placeholder="Cole sua chave aqui (ex: gsk_..., AIza..., xai-...)" oninput="saveSoon()">
+            <button class="btn" onclick="togglePass('f-api-key')">👁️</button>
+            <button class="btn primary" onclick="testApi()">Testar conexão</button>
+          </div>
+          <div id="api-tip" class="msg muted"></div>
+        </div>
+
+        <div class="grid2" style="margin-top:12px">
+          <div>
+            <label class="lbl">Modelo</label>
+            <input type="text" id="f-api-model" class="mono" list="model-list" placeholder="llama-3.3-70b-versatile" oninput="saveSoon()">
+            <datalist id="model-list"></datalist>
+          </div>
+          <div>
+            <label class="lbl">Endereço da API (Base URL)</label>
+            <input type="text" id="f-api-url" class="mono" placeholder="https://api.groq.com/openai/v1" oninput="saveSoon()">
+          </div>
+        </div>
+
+        <details>
+          <summary>⚙️ Configuração avançada de reconhecimento de voz (STT Whisper)</summary>
+          <div class="grid2" style="margin-top:10px">
+            <div>
+              <label class="lbl">URL do Whisper (vazio = mesma API acima)</label>
+              <input type="text" id="f-stt-url" class="mono" placeholder="Ex: https://api.groq.com/openai/v1/audio/transcriptions" oninput="saveSoon()">
+            </div>
+            <div>
+              <label class="lbl">Modelo Whisper</label>
+              <input type="text" id="f-stt-model" class="mono" placeholder="whisper-large-v3-turbo" oninput="saveSoon()">
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 2. NOME & VOZ -->
+    <section id="pane-voice" class="pane">
+      <h2>Seu Nome, Nome do Assistente & Voz</h2>
+      <p class="sub">Personalize como ele te chama, qual nome acorda o microfone e como ele responde falando.</p>
+
+      <div class="card">
+        <div class="grid2">
+          <div>
+            <label class="lbl">Como ele deve te chamar? (Seu nome)</label>
+            <input type="text" id="f-user-name" placeholder="Ex: Laércio" oninput="saveSoon()">
+          </div>
+          <div>
+            <label class="lbl">Nome para chamar o assistente</label>
+            <input type="text" id="f-bot-name" placeholder="Ex: Jarvis, Sexta-Feira, Isle" oninput="saveSoon()">
+            <div class="flex" style="margin-top:6px">
+              <button class="chip" onclick="setBotName('Jarvis')">Jarvis</button>
+              <button class="chip" onclick="setBotName('Sexta-Feira')">Sexta-Feira</button>
+              <button class="chip" onclick="setBotName('Ayla')">Ayla</button>
+              <button class="chip" onclick="setBotName('Isle')">Isle</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid2" style="margin-top:14px">
+          <div>
+            <label class="lbl">Personalidade das respostas</label>
+            <select id="f-personality" onchange="saveNow()">
+              <option value="amigo">🤝 Parceiro & Natural</option>
+              <option value="direto">⚡ Direto ao ponto (curto)</option>
+              <option value="formal">💼 Executivo / Profissional</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">Sua cidade (para clima ao vivo)</label>
+            <input type="text" id="f-city" placeholder="Ex: São Paulo (vazio = automático)" oninput="saveSoon()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-weight:600">Escuta contínua pelo nome (Wake Word)</div>
+            <div style="font-size:12px;color:var(--muted)">Ouve o microfone automaticamente e acorda quando você chama pelo nome.</div>
+          </div>
+          <input type="checkbox" id="f-wake" onchange="saveNow()">
+        </div>
+        <div class="row">
+          <div>
+            <div style="font-weight:600">Responder falando em voz alta (TTS Windows)</div>
+            <div style="font-size:12px;color:var(--muted)">Fala as respostas com a voz em português do Windows 11.</div>
+          </div>
+          <div class="flex">
+            <button class="btn sm" onclick="testTts()">🔊 Testar voz</button>
+            <input type="checkbox" id="f-tts" onchange="saveNow()">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div style="font-weight:600">☀️ Rotina "Bom dia"</div>
+            <div style="font-size:12px;color:var(--muted)">O que incluir quando você disser "Bom dia":</div>
+            <div class="flex" style="margin-top:8px">
+              <label class="flex"><input type="checkbox" id="mr-cal" onchange="saveNow()"> Google Agenda</label>
+              <label class="flex"><input type="checkbox" id="mr-weather" onchange="saveNow()"> Clima</label>
+              <label class="flex"><input type="checkbox" id="mr-finance" onchange="saveNow()"> Dólar & Cripto</label>
+              <label class="flex"><input type="checkbox" id="mr-notif" onchange="saveNow()"> Notificações</label>
+            </div>
+          </div>
+        </div>
+        <div id="tts-msg" class="msg muted"></div>
+      </div>
+    </section>
+
+    <!-- 3. WHATSAPP & E-MAIL -->
+    <section id="pane-comm" class="pane">
+      <h2>WhatsApp, E-mail & Contatos Rápidos</h2>
+      <p class="sub">Salve seus contatos para mandar WhatsApp ou e-mail só falando o nome da pessoa.</p>
+
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:8px">📒 Contatos salvos</div>
+        <div id="contacts-box"></div>
+        <div class="grid3" style="margin-top:10px;margin-bottom:8px">
+          <input type="text" id="nc-name" placeholder="Nome (ex: João)">
+          <input type="text" id="nc-phone" class="mono" placeholder="WhatsApp (ex: 5511999990001)">
+          <input type="email" id="nc-email" placeholder="E-mail (opcional)">
+        </div>
+        <button class="btn primary sm" onclick="addContact()">+ Adicionar contato</button>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:4px">✉️ Envio automático de E-mail (opcional)</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Se deixar vazio, o assistente abre o rascunho pronto no seu app de e-mail padrão. Para enviar sozinho via Gmail, use uma Senha de App.</div>
+        <div class="grid3" style="margin-bottom:0">
+          <div>
+            <label class="lbl">Seu E-mail</label>
+            <input type="email" id="f-email-from" placeholder="seuemail@gmail.com" oninput="saveSoon()">
+          </div>
+          <div>
+            <label class="lbl">Servidor SMTP</label>
+            <input type="text" id="f-email-host" class="mono" placeholder="smtp.gmail.com" oninput="saveSoon()">
+          </div>
+          <div>
+            <label class="lbl">Senha de App</label>
+            <input type="password" id="f-email-pass" class="mono" placeholder="xxxx xxxx xxxx xxxx" oninput="saveSoon()">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. GOOGLE AGENDA -->
+    <section id="pane-cal" class="pane">
+      <h2>Google Agenda</h2>
+      <p class="sub">Veja sua agenda real na ilha e crie reuniões automaticamente por voz.</p>
+
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:4px">1. Ver meus eventos (Link secreto iCal — mais rápido)</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">No Google Agenda → Configurações da agenda → <strong>Endereço secreto em formato iCal</strong> (deve conter <code>/private-</code>).</div>
+        <div class="flex">
+          <input type="text" id="f-ics" class="mono" style="flex:1;min-width:220px" placeholder="https://calendar.google.com/calendar/ical/.../private-.../basic.ics" oninput="saveSoon()">
+          <button class="btn primary" onclick="testIcs()">Testar link</button>
+        </div>
+        <div id="ics-msg" class="msg muted"></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-weight:600">2. Criar reuniões automaticamente por voz (Google OAuth)</div>
+            <div id="gcal-status" style="font-size:12px;color:var(--muted)">Verificando status…</div>
+          </div>
+          <button id="btn-gcal" class="btn primary" onclick="toggleGcal()">Conectar Google</button>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <div>
+            <label class="lbl">Google Client ID</label>
+            <input type="text" id="f-gcal-id" class="mono" placeholder="12345.apps.googleusercontent.com" oninput="saveSoon()">
+          </div>
+          <div>
+            <label class="lbl">Google Client Secret</label>
+            <input type="password" id="f-gcal-sec" class="mono" placeholder="GOCSPX-..." oninput="saveSoon()">
+          </div>
+        </div>
+        <div id="gcal-msg" class="msg muted"></div>
+      </div>
+    </section>
+
+    <!-- 5. EDITORES & APELIDOS -->
+    <section id="pane-editors" class="pane">
+      <h2>Editores de Código & Apelidos Rápidos</h2>
+      <p class="sub">Aprove solicitações do Claude Code / Codex / Antigravity direto na ilha e crie apelidos para seus apps.</p>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-weight:600">🟠 Claude Code — Aprovar comandos na Ilha</div>
+            <div style="font-size:12px;color:var(--muted)">Instala o hook oficial para mostrar Permitir / Negar direto na ilha.</div>
+          </div>
+          <input type="checkbox" id="f-ag-claude" onchange="saveNow()">
+        </div>
+        <div class="row">
+          <div>
+            <div style="font-weight:600">⚡ Codex CLI — Aprovar comandos na Ilha</div>
+            <div style="font-size:12px;color:var(--muted)">Mostra solicitações do Codex direto no topo da tela.</div>
+          </div>
+          <input type="checkbox" id="f-ag-codex" onchange="saveNow()">
+        </div>
+        <div class="row">
+          <div>
+            <div style="font-weight:600">🚀 Antigravity — Ler notificações de aprovação</div>
+            <div style="font-size:12px;color:var(--muted)">Permite ao assistente ler e exibir alertas do Antigravity na ilha.</div>
+          </div>
+          <input type="checkbox" id="f-read-notifs" onchange="saveNow()">
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:8px">📱 Apelidos rápidos de apps e sites</div>
+        <div id="aliases-box"></div>
+        <div class="grid2" style="margin-top:10px;margin-bottom:8px">
+          <input type="text" id="na-say" placeholder='Quando eu falar (ex: "Zap")'>
+          <input type="text" id="na-target" placeholder='Abrir (ex: "WhatsApp" ou https://...)'>
+        </div>
+        <button class="btn primary sm" onclick="addAlias()">+ Adicionar apelido</button>
+      </div>
+    </section>
+
+    <!-- 6. ILHA & APARÊNCIA -->
+    <section id="pane-look" class="pane">
+      <h2>Ilha & Aparência</h2>
+      <p class="sub">Ajuste o visual, idioma e comportamento da ilha no Windows 11.</p>
+      <div class="card">
+        <div class="grid2">
+          <div>
+            <label class="lbl">Idioma da Interface</label>
+            <select id="f-lang" onchange="saveNow()">
+              <option value="">Automático (Windows)</option>
+              <option value="pt-BR">Português (Brasil)</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">Formato</label>
+            <select id="f-shape" onchange="saveNow()">
+              <option value="pill">Pílula (flutuante)</option>
+              <option value="notch">Notch (colado no topo)</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">Visual</label>
+            <select id="f-look" onchange="saveNow()">
+              <option value="black">Preto sólido</option>
+              <option value="glass">Vidro translúcido</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">Cor do Assistente</label>
+            <select id="f-bot-color" onchange="saveNow()">
+              <option value="cloud">Branco / Clássico</option>
+              <option value="cobalt">Azul Cobalto</option>
+              <option value="violet">Violeta</option>
+              <option value="mint">Verde Menta</option>
+              <option value="coral">Coral / Laranja</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const TOKEN = new URLSearchParams(location.search).get('token') || '';
+const PRESETS = {
+  groq:       { url:'https://api.groq.com/openai/v1', models:['llama-3.3-70b-versatile','llama-3.1-8b-instant','qwen-qwq-32b'], tip:'Chave gratuita em console.groq.com → API Keys (também libera Whisper grátis!).' },
+  gemini:     { url:'https://generativelanguage.googleapis.com/v1beta/openai', models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash'], tip:'Chave gratuita em aistudio.google.com/apikey com sua conta Google.' },
+  grok:       { url:'https://api.x.ai/v1', models:['grok-3-mini','grok-3'], tip:'Chave da xAI em console.x.ai → API Keys.' },
+  openai:     { url:'https://api.openai.com/v1', models:['gpt-4.1-mini','gpt-4o-mini','gpt-4o'], tip:'Chave da OpenAI em platform.openai.com/api-keys.' },
+  openrouter: { url:'https://openrouter.ai/api/v1', models:['meta-llama/llama-3.3-70b-instruct:free','google/gemini-2.0-flash-exp:free','deepseek/deepseek-chat'], tip:'Chave gratuita em openrouter.ai/keys.' },
+  ollama:     { url:'http://localhost:11434/v1', models:['llama3.2','qwen2.5:7b','gemma3:4b'], tip:'Roda 100% local no seu PC (ollama.com), não precisa de API Key.' }
+};
+
+let cfg = {};
+let gcalConnected = false;
+let saveTimer = null;
+
+async function api(path, body) {
+  const opts = { headers: { 'X-Isle-Token': TOKEN } };
+  if (body !== undefined) {
+    opts.method = 'POST';
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+function tab(id, btn) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('pane-' + id).classList.add('active');
+  document.querySelectorAll('.nav').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function togglePass(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function setBotName(n) {
+  document.getElementById('f-bot-name').value = n;
+  saveNow();
+}
+
+function pickPreset(id) {
+  const p = PRESETS[id];
+  document.getElementById('f-api-url').value = p.url;
+  document.getElementById('f-api-model').value = p.models[0];
+  document.getElementById('f-use-api').checked = true;
+  document.getElementById('model-list').innerHTML = p.models.map(m => `<option value="${m}">`).join('');
+  const tip = document.getElementById('api-tip');
+  tip.className = 'msg muted';
+  tip.textContent = '💡 ' + p.tip;
+  document.querySelectorAll('.preset').forEach(b => b.classList.toggle('active', b.dataset.p === id));
+  saveNow();
+}
+
+function highlightPresetByUrl(url) {
+  const u = (url || '').toLowerCase();
+  let match = '';
+  for (const [k, v] of Object.entries(PRESETS)) {
+    if (u.startsWith(v.url.toLowerCase())) { match = k; break; }
+  }
+  document.querySelectorAll('.preset').forEach(b => b.classList.toggle('active', b.dataset.p === match));
+  if (match) {
+    document.getElementById('model-list').innerHTML = PRESETS[match].models.map(m => `<option value="${m}">`).join('');
+  }
+}
+
+function fillForm() {
+  document.getElementById('f-use-api').checked = cfg.voice_provider === 'api';
+  document.getElementById('f-api-key').value = cfg.voice_api_key || '';
+  document.getElementById('f-api-model').value = cfg.voice_api_model || '';
+  document.getElementById('f-api-url').value = cfg.voice_api_url || 'https://api.groq.com/openai/v1';
+  document.getElementById('f-stt-url').value = cfg.voice_stt_url || '';
+  document.getElementById('f-stt-model').value = cfg.voice_stt_model || 'whisper-large-v3-turbo';
+  highlightPresetByUrl(cfg.voice_api_url);
+
+  document.getElementById('f-user-name').value = cfg.user_name || '';
+  document.getElementById('f-bot-name').value = cfg.assistant_name || 'Isle';
+  document.getElementById('f-personality').value = cfg.assistant_personality || 'amigo';
+  document.getElementById('f-city').value = cfg.weather_city || '';
+  document.getElementById('f-wake').checked = !!cfg.voice_wake_word;
+  document.getElementById('f-tts').checked = cfg.voice_tts !== false;
+
+  const mr = cfg.morning_routine || ['calendar','weather','finance'];
+  document.getElementById('mr-cal').checked = mr.includes('calendar');
+  document.getElementById('mr-weather').checked = mr.includes('weather');
+  document.getElementById('mr-finance').checked = mr.includes('finance');
+  document.getElementById('mr-notif').checked = mr.includes('notifications');
+
+  document.getElementById('f-email-from').value = cfg.email_from || '';
+  document.getElementById('f-email-host').value = cfg.email_smtp_host || 'smtp.gmail.com';
+  document.getElementById('f-email-pass').value = cfg.email_app_password || '';
+
+  document.getElementById('f-ics').value = cfg.google_calendar_ics_url || '';
+  document.getElementById('f-gcal-id').value = cfg.google_calendar_client_id || '';
+  document.getElementById('f-gcal-sec').value = cfg.google_calendar_client_secret || '';
+
+  document.getElementById('f-ag-claude').checked = !!cfg.agent_alerts_claude;
+  document.getElementById('f-ag-codex').checked = !!cfg.agent_alerts_codex;
+  document.getElementById('f-read-notifs').checked = !!cfg.voice_read_notifications;
+
+  document.getElementById('f-lang').value = cfg.language || '';
+  document.getElementById('f-shape').value = cfg.shape || 'pill';
+  document.getElementById('f-look').value = cfg.look || 'black';
+  document.getElementById('f-bot-color').value = cfg.bot_color || 'cloud';
+
+  renderContacts();
+  renderAliases();
+  updateHeader();
+}
+
+function collectForm() {
+  cfg.voice_provider = document.getElementById('f-use-api').checked ? 'api' : 'auto';
+  cfg.voice_api_key = document.getElementById('f-api-key').value.trim();
+  cfg.voice_api_model = document.getElementById('f-api-model').value.trim();
+  cfg.voice_api_url = document.getElementById('f-api-url').value.trim();
+  cfg.voice_stt_url = document.getElementById('f-stt-url').value.trim();
+  cfg.voice_stt_model = document.getElementById('f-stt-model').value.trim() || 'whisper-large-v3-turbo';
+
+  cfg.user_name = document.getElementById('f-user-name').value.trim();
+  cfg.assistant_name = document.getElementById('f-bot-name').value.trim() || 'Isle';
+  cfg.assistant_personality = document.getElementById('f-personality').value;
+  cfg.weather_city = document.getElementById('f-city').value.trim();
+  cfg.voice_wake_word = document.getElementById('f-wake').checked;
+  cfg.voice_tts = document.getElementById('f-tts').checked;
+
+  const mr = [];
+  if (document.getElementById('mr-cal').checked) mr.push('calendar');
+  if (document.getElementById('mr-weather').checked) mr.push('weather');
+  if (document.getElementById('mr-finance').checked) mr.push('finance');
+  if (document.getElementById('mr-notif').checked) mr.push('notifications');
+  cfg.morning_routine = mr;
+
+  cfg.email_from = document.getElementById('f-email-from').value.trim();
+  cfg.email_smtp_host = document.getElementById('f-email-host').value.trim() || 'smtp.gmail.com';
+  cfg.email_app_password = document.getElementById('f-email-pass').value.trim();
+
+  cfg.google_calendar_ics_url = document.getElementById('f-ics').value.trim();
+  cfg.google_calendar_client_id = document.getElementById('f-gcal-id').value.trim();
+  cfg.google_calendar_client_secret = document.getElementById('f-gcal-sec').value.trim();
+
+  cfg.agent_alerts_claude = document.getElementById('f-ag-claude').checked;
+  cfg.agent_alerts_codex = document.getElementById('f-ag-codex').checked;
+  cfg.voice_read_notifications = document.getElementById('f-read-notifs').checked;
+
+  cfg.language = document.getElementById('f-lang').value;
+  cfg.shape = document.getElementById('f-shape').value;
+  cfg.look = document.getElementById('f-look').value;
+  cfg.bot_color = document.getElementById('f-bot-color').value;
+  highlightPresetByUrl(cfg.voice_api_url);
+}
+
+function saveSoon() {
+  clearTimeout(saveTimer);
+  document.getElementById('save-badge').textContent = 'Salvando…';
+  saveTimer = setTimeout(saveNow, 450);
+}
+
+async function saveNow() {
+  clearTimeout(saveTimer);
+  collectForm();
+  try {
+    const res = await api('/api/settings', cfg);
+    const b = document.getElementById('save-badge');
+    if (res.ok) {
+      b.className = 'badge ok';
+      b.textContent = '✓ Salvo no Isle';
+      updateHeader();
+    }
+  } catch (e) {
+    document.getElementById('save-badge').textContent = 'Erro ao salvar';
+  }
+}
+
+function updateHeader() {
+  const user = cfg.user_name ? `👤 ${cfg.user_name} • ` : '';
+  const bot = cfg.assistant_name || 'Isle';
+  document.getElementById('status-summary').textContent = `${user}🎙️ Chamar: "${bot}" • ⚡ Modelo: ${cfg.voice_api_model || 'padrão'}`;
+  document.getElementById('gcal-status').textContent = gcalConnected
+    ? '✅ Conta Google conectada — leitura e criação automática por voz ativas.'
+    : 'Não conectado. Preencha Client ID/Secret abaixo e clique em Conectar.';
+  document.getElementById('btn-gcal').textContent = gcalConnected ? 'Desconectar Google' : 'Conectar Google';
+}
+
+function renderContacts() {
+  const list = cfg.contacts || [];
+  const box = document.getElementById('contacts-box');
+  box.innerHTML = list.length ? list.map((c, i) => `
+    <div class="item-row">
+      <div><strong>${esc(c.name)}</strong> <span style="color:var(--muted)">• 💬 ${esc(c.phone || '—')} • ✉️ ${esc(c.email || '—')}</span></div>
+      <button class="del" onclick="delContact(${i})">✕</button>
+    </div>`).join('') : '<div style="color:var(--muted);font-size:12px">Nenhum contato cadastrado ainda.</div>';
+}
+function addContact() {
+  const name = document.getElementById('nc-name').value.trim();
+  const phone = document.getElementById('nc-phone').value.trim();
+  const email = document.getElementById('nc-email').value.trim();
+  if (!name) return;
+  cfg.contacts = cfg.contacts || [];
+  cfg.contacts.push({ name, phone, email });
+  document.getElementById('nc-name').value = '';
+  document.getElementById('nc-phone').value = '';
+  document.getElementById('nc-email').value = '';
+  renderContacts();
+  saveNow();
+}
+function delContact(i) { cfg.contacts.splice(i, 1); renderContacts(); saveNow(); }
+
+function renderAliases() {
+  const list = cfg.app_aliases || [];
+  const box = document.getElementById('aliases-box');
+  box.innerHTML = list.length ? list.map((a, i) => `
+    <div class="item-row">
+      <div>Quando eu falar <strong>"${esc(a.say)}"</strong> → abrir <span class="mono">${esc(a.target)}</span></div>
+      <button class="del" onclick="delAlias(${i})">✕</button>
+    </div>`).join('') : '<div style="color:var(--muted);font-size:12px">Nenhum apelido cadastrado ainda.</div>';
+}
+function addAlias() {
+  const say = document.getElementById('na-say').value.trim();
+  const target = document.getElementById('na-target').value.trim();
+  if (!say || !target) return;
+  cfg.app_aliases = cfg.app_aliases || [];
+  cfg.app_aliases.push({ say, target });
+  document.getElementById('na-say').value = '';
+  document.getElementById('na-target').value = '';
+  renderAliases();
+  saveNow();
+}
+function delAlias(i) { cfg.app_aliases.splice(i, 1); renderAliases(); saveNow(); }
+
+async function testApi() {
+  await saveNow();
+  const el = document.getElementById('api-tip');
+  el.className = 'msg muted';
+  el.textContent = '⏳ Testando conexão real com a API…';
+  const res = await api('/api/test-api', {
+    url: cfg.voice_api_url, key: cfg.voice_api_key, model: cfg.voice_api_model
+  });
+  el.className = 'msg ' + (res.ok ? 'ok' : 'err');
+  el.textContent = res.ok ? `✅ ${res.message}` : `❌ ${res.message}`;
+}
+
+async function testTts() {
+  await saveNow();
+  const el = document.getElementById('tts-msg');
+  el.className = 'msg muted';
+  el.textContent = '🔊 Falando no alto-falante do Windows…';
+  const res = await api('/api/test-tts', {});
+  el.className = 'msg ' + (res.ok ? 'ok' : 'err');
+  el.textContent = res.ok ? '✅ Voz reproduzida!' : '❌ ' + res.message;
+}
+
+async function testIcs() {
+  await saveNow();
+  const el = document.getElementById('ics-msg');
+  el.className = 'msg muted';
+  el.textContent = '⏳ Validando link iCal…';
+  const res = await api('/api/test-ics', { url: cfg.google_calendar_ics_url });
+  el.className = 'msg ' + (res.ok ? 'ok' : (res.warn ? 'warn' : 'err'));
+  el.textContent = res.message;
+}
+
+async function toggleGcal() {
+  await saveNow();
+  const el = document.getElementById('gcal-msg');
+  el.className = 'msg muted';
+  el.textContent = gcalConnected ? 'Desconectando…' : '🌐 Abrindo login do Google no navegador…';
+  const res = await api('/api/google-oauth', {});
+  el.className = 'msg ' + (res.ok ? 'ok' : 'err');
+  el.textContent = res.message;
+  if (res.connected !== undefined) { gcalConnected = res.connected; updateHeader(); }
+}
+
+function esc(s) { return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+(async () => {
+  const data = await api('/api/settings');
+  cfg = data.settings || {};
+  gcalConnected = !!data.google_connected;
+  fillForm();
+})();
+</script>
+</body>
+</html>

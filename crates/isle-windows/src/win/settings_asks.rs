@@ -36,18 +36,9 @@ pub(super) fn press(key: Key) {
         }
         Key::EditApiConfig | Key::EditCalendarConfig => {
             with_app(|app| {
-                // Save current settings so all new fields are visible in settings.json before opening.
+                // Save current settings so Isle Studio loads the latest state, then open the visual Studio window.
                 let _ = app.settings.save(&app.settings_path);
-                unsafe {
-                    let _ = ShellExecuteW(
-                        None,
-                        w!("open"),
-                        &HSTRING::from(app.settings_path.as_os_str()),
-                        None,
-                        None,
-                        SW_SHOWNORMAL,
-                    );
-                }
+                super::studio::open(app.island.hwnd, app.settings_path.clone());
             });
         }
         Key::GoogleCalendarConnect => {

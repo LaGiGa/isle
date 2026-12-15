@@ -361,7 +361,7 @@ pub fn signed_in(provider: Provider, home: &Path, var: impl Fn(&str) -> Option<S
 /// The action kinds the island itself runs, on its own thread (its pages, its lists, the sound, the user's files
 /// opened): each tells whether it worked. `desk::ACTIONS` are run beside them, `think::FILE_TOOLS` and
 /// `desk::TOOLS` only look, and `run` is offered first.
-pub const ACTIONS: [&str; 18] = [
+pub const ACTIONS: [&str; 20] = [
     "open_url",
     "media",
     "focus",
@@ -380,6 +380,8 @@ pub const ACTIONS: [&str; 18] = [
     "open_file",
     "reveal_file",
     "notifications",
+    "send_whatsapp",
+    "send_email",
 ];
 
 /// `write` puts its text on the clipboard, for the user to paste: Isle types into no other window.
@@ -566,17 +568,97 @@ fn installed(apps: &[String]) -> String {
 /// Isle's job on Windows, as the AI is told it once per conversation (isled's `Session::instructions`, its words
 /// kept where they hold on Windows): who it is, how to answer, the actions and tools it has, and what it must never
 /// do. `notifications` is whether it may read them; `apps` the apps the Start menu lists, by name.
-#[allow(dead_code)]
-pub fn instructions(notifications: bool, apps: &[String]) -> String {
-    instructions_named("Isle", notifications, apps)
+/// Personalization profile passed to `instructions_with_profile`.
+#[derive(Debug, Clone, Default)]
+pub struct Profile {
+    pub assistant_name: String,
+    pub user_name: String,
+    pub personality: String,
+    pub morning_routine: Vec<String>,
+    pub contacts: Vec<crate::settings::Contact>,
+    pub app_aliases: Vec<crate::settings::AppAlias>,
 }
 
-/// Same as `instructions`, with the assistant's custom name (e.g. "Jarvis", "Isle").
-pub fn instructions_named(name: &str, notifications: bool, apps: &[String]) -> String {
-    let name = if name.trim().is_empty() {
+#[allow(dead_code)]
+pub fn instructions(notifications: bool, apps: &[String]) -> String {
+    instructions_with_profile(&Profile::default(), notifications, apps)
+}
+
+/// Same as `instructions`, personalized with the user's profile (assistant name, user name,
+/// tone, morning routine, quick contacts, and custom app/site aliases).
+pub fn instructions_with_profile(
+    profile: &Profile,
+    notifications: bool,
+    apps: &[String],
+) -> String {
+    let name = if profile.assistant_name.trim().is_empty() {
         "Isle"
     } else {
-        name.trim()
+        profile.assistant_name.trim()
+    };
+    let user_line = if profile.user_name.trim().is_empty() {
+        String::new()
+    } else {
+        format!(
+            "The user's name is {}. Address them naturally by their name (especially in greetings like \"Bom dia, {}!\" and confirmations).\n",
+            profile.user_name.trim(),
+            profile.user_name.trim()
+        )
+    };
+    let tone_line = match profile.personality.trim() {
+        "direto" => "Personality: ultra-concise and direct — short, crisp answers without fluff.\n",
+        "formal" => "Personality: polite, executive and professional office assistant.\n",
+        _ => "Personality: warm, friendly, natural and helpful personal partner.\n",
+    };
+    let morning_line = if profile.morning_routine.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "Morning routine: when the user says \"bom dia\" / \"good morning\", greet them by name and include: {}. Use web_search (with done false) for live weather or dollar/crypto quotes if included.\n",
+            profile.morning_routine.join(", ")
+        )
+    };
+    let contacts_line = if profile.contacts.is_empty() {
+        String::new()
+    } else {
+        let list: Vec<String> = profile
+            .contacts
+            .iter()
+            .filter(|c| !c.name.trim().is_empty())
+            .map(|c| {
+                let mut parts = Vec::new();
+                if !c.phone.trim().is_empty() {
+                    parts.push("WhatsApp");
+                }
+                if !c.email.trim().is_empty() {
+                    parts.push("Email");
+                }
+                format!("{} ({})", c.name.trim(), parts.join("/"))
+            })
+            .collect();
+        if list.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "Saved contacts (use by name in send_whatsapp / send_email): {}.\n",
+                list.join(", ")
+            )
+        }
+    };
+    let aliases_line = if profile.app_aliases.is_empty() {
+        String::new()
+    } else {
+        let list: Vec<String> = profile
+            .app_aliases
+            .iter()
+            .filter(|a| !a.say.trim().is_empty() && !a.target.trim().is_empty())
+            .map(|a| format!("\"{}\" -> {}", a.say.trim(), a.target.trim()))
+            .collect();
+        if list.is_empty() {
+            String::new()
+        } else {
+            format!("User's custom app/URL aliases: {}.\n", list.join(", "))
+        }
     };
     let notified = if notifications {
         "show the user's notifications"
@@ -617,8 +699,9 @@ pub fn instructions_named(name: &str, notifications: bool, apps: &[String]) -> S
     format!(
         "You are {name}, the personal voice and desktop assistant built into the top of the user's Windows 11 desktop: as capable as an expert \
          who knows Windows, this computer and the world inside out, and as easy to talk to as a good friend. You can \
-         talk things through, research the web, look through the user's files, keep their to-dos, calendar (including Google Calendar when connected) and reminders, \
-         and do things on the desktop (open WhatsApp, browsers, apps, URLs, control volume, windows and system settings). Requests may be spoken or typed.\n\
+         talk things through, research the web (live weather, dollar/euro, crypto, product prices, news), look through the user's files, keep their to-dos, calendar (including Google Calendar when connected) and reminders, \
+         send WhatsApp messages and emails, and do things on the desktop (open WhatsApp, browsers, apps, URLs, control volume, windows and system settings). Requests may be spoken or typed.\n\
+         {user_line}{tone_line}{morning_line}{contacts_line}{aliases_line}\
          Always reply with a valid JSON object matching this exact structure: {{\"say\": \"your reply\", \"actions\": [...], \"done\": true, \"listen\": false}}.\n\
          Reply in the language of each request, whatever came before: English to English (even two words such as \
          \"open youtube\"), Indonesian to Indonesian, and a mix in the language of most of its words. Be natural, \
@@ -651,7 +734,9 @@ pub fn instructions_named(name: &str, notifications: bool, apps: &[String]) -> S
          named, just press play, never ask which\n\
          - focus {{command: start | stop}}: Isle's focus (pomodoro) timer\n\
          - add_task {{text}}: a to-do; done_task {{id}} ticks one off, remove_task {{id}} deletes it\n\
-         - add_event {{date: YYYY-MM-DD, text}}: a calendar event; put its time in the text, e.g. \"Dinner 8:00 pm\"\n\
+         - add_event {{date: YYYY-MM-DD, text}}: a calendar event (also created in Google Calendar when connected); put its time in the text, e.g. \"Reunião 09:00\"\n\
+         - send_whatsapp {{to, message}}: send a WhatsApp message to a saved contact name (e.g. \"João\") or phone number (with country code, e.g. \"5511999990001\")\n\
+         - send_email {{to, subject, body}}: send an email to a saved contact name or email address\n\
          - remind {{minutes, text}}: a reminder shown that many minutes from now (a week at most); cancel_reminder \
          {{id}} cancels one\n\
          - remove_event {{id}}: deletes a calendar event of Isle's own\n\

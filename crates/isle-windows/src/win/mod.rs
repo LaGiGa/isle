@@ -53,6 +53,7 @@ mod shelf;
 mod shortcuts;
 mod space;
 mod speech;
+mod studio;
 mod text;
 mod theme;
 mod toasts;
@@ -1180,6 +1181,16 @@ impl App {
             }
             speech::MESSAGE => {
                 self.voice_speech_message();
+                done
+            }
+            studio::MESSAGE => {
+                if let Some(next) = studio::take_pending() {
+                    self.adopt(next);
+                    self.calendar.refresh();
+                }
+                if let Some(phrase) = studio::take_tts_test() {
+                    self.speech.speak(&phrase);
+                }
                 done
             }
             assistant::SPEECH_MESSAGE => {

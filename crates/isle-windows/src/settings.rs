@@ -88,6 +88,23 @@ pub enum UsageLayout {
     Columns,
 }
 
+/// A quick contact saved for WhatsApp and email commands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Contact {
+    pub name: String,
+    pub phone: String,
+    pub email: String,
+}
+
+/// A custom voice/command alias (e.g. "Zap" -> "WhatsApp").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct AppAlias {
+    pub say: String,
+    pub target: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -254,6 +271,22 @@ pub struct Settings {
     pub voice_api_model: String,
     /// Custom name / wake word for the assistant (e.g. "Isle", "Jarvis", "Ayla").
     pub assistant_name: String,
+    /// User's own name so the assistant greets and addresses them by name (e.g. "Laércio").
+    pub user_name: String,
+    /// Response tone: "amigo" (warm/friendly), "direto" (short/concise), "formal" (executive).
+    pub assistant_personality: String,
+    /// City for live weather queries (empty = auto-detect by IP).
+    pub weather_city: String,
+    /// Morning routine items included when user says "bom dia" ("calendar", "weather", "finance", "notifications").
+    pub morning_routine: Vec<String>,
+    /// Quick contacts for WhatsApp & Email actions.
+    pub contacts: Vec<Contact>,
+    /// Custom voice aliases for apps/websites (e.g. "Zap" -> "WhatsApp").
+    pub app_aliases: Vec<AppAlias>,
+    /// Outgoing SMTP email settings (optional; if empty, `send_email` opens a ready `mailto:` draft).
+    pub email_from: String,
+    pub email_smtp_host: String,
+    pub email_app_password: String,
     /// Continuous wake-word listening on the microphone.
     pub voice_wake_word: bool,
     /// Speak assistant replies aloud via Windows TTS.
@@ -380,6 +413,17 @@ impl Default for Settings {
             voice_api_key: String::new(),
             voice_api_model: "llama-3.3-70b-versatile".into(),
             assistant_name: "Isle".into(),
+            user_name: String::new(),
+            assistant_personality: "amigo".into(),
+            weather_city: String::new(),
+            morning_routine: ["calendar", "weather", "finance"]
+                .map(String::from)
+                .to_vec(),
+            contacts: Vec::new(),
+            app_aliases: Vec::new(),
+            email_from: String::new(),
+            email_smtp_host: "smtp.gmail.com".into(),
+            email_app_password: String::new(),
             voice_wake_word: false,
             voice_tts: true,
             voice_stt_url: String::new(),

@@ -113,7 +113,10 @@ impl Desk for Hands<'_> {
                 Ok(path) => files::read_text(&path, places),
                 Err(why) => format!("read_text: {why}."),
             },
-            "web_search" => super::web_search::search(call["query"].as_str().unwrap_or_default()),
+            "web_search" => super::web_search::search_with_city(
+                call["query"].as_str().unwrap_or_default(),
+                &self.request.weather_city,
+            ),
             _ => super::super::desk::tool(call),
         }
     }

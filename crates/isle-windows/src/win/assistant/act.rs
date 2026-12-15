@@ -516,6 +516,8 @@ impl App {
                 self.open_on(Kind::Notifications);
                 done("Isle's Notifications page is open")
             }
+            "send_whatsapp" => self.act_send_whatsapp(action),
+            "send_email" => self.act_send_email(action),
             ai::WRITE => {
                 let words = action["text"].as_str().unwrap_or_default();
                 if words.trim().is_empty() {
@@ -527,6 +529,138 @@ impl App {
             other => failed(format!(
                 "Isle on Windows has no action called \u{201c}{other}\u{201d}."
             )),
+        }
+    }
+
+    /// `send_whatsapp`: resolves a saved contact name or phone number and opens WhatsApp Desktop (fallback wa.me).
+    fn act_send_whatsapp(&self, action: &Value) -> Outcome {
+        let to = action["to"].as_str().unwrap_or_default().trim();
+        let message = action["message"]
+            .as_str()
+            .or_else(|| action["text"].as_str())
+            .unwrap_or_default()
+            .trim();
+        if to.is_empty() {
+            return failed("to must name a contact or phone number");
+        }
+        let resolved = self
+            .settings
+            .contacts
+            .iter()
+            .find(|c| c.name.trim().eq_ignore_ascii_case(to))
+            .map(|c| c.phone.as_str())
+            .filter(|p| !p.trim().is_empty())
+            .unwrap_or(to);
+        let mut digits: String = resolved.chars().filter(|c| c.is_ascii_digit()).collect();
+        if digits.len() == 10 || digits.len() == 11 {
+            digits.insert_str(0, "55");
+        }
+        if digits.len() < 8 {
+            return failed(format!(
+                "no WhatsApp number found for \u{201c}{to}\u{201d}; add it in Settings → WhatsApp & Email"
+            ));
+        }
+        let encoded = super::web_search::url_encode(message);
+        let desktop_uri = format!("whatsapp://send?phone={digits}&text={encoded}");
+        let web_uri = format!("https://wa.me/{digits}?text={encoded}");
+        if open(&desktop_uri) || open(&web_uri) {
+            done(format!(
+                "opened WhatsApp chat for {to} with the message ready to send"
+            ))
+        } else {
+            failed("could not open WhatsApp")
+        }
+    }
+
+    /// `send_email`: resolves a saved contact name or email address; sends via SMTP if configured, else opens mailto:.
+    fn act_send_email(&self, action: &Value) -> Outcome {
+        let to = action["to"].as_str().unwrap_or_default().trim();
+        let subject = action["subject"].as_str().unwrap_or_default().trim();
+        let body = action["body"]
+            .as_str()
+            .or_else(|| action["message"].as_str())
+            .or_else(|| action["text"].as_str())
+            .unwrap_or_default()
+            .trim();
+        if to.is_empty() {
+            return failed("to must name a contact or email address");
+        }
+        let addr = self
+            .settings
+            .contacts
+            .iter()
+            .find(|c| c.name.trim().eq_ignore_ascii_case(to))
+            .map(|c| c.email.trim().to_owned())
+            .filter(|e| e.contains('@'))
+            .unwrap_or_else(|| to.to_owned());
+        if !addr.contains('@') {
+            return failed(format!(
+                "no email address found for \u{201c}{to}\u{201d}; add it in Settings → WhatsApp & Email"
+            ));
+        }
+
+        let from = self.settings.email_from.trim();
+        let pass = self.settings.email_app_password.trim();
+        let host = if self.settings.email_smtp_host.trim().is_empty() {
+            "smtp.gmail.com"
+        } else {
+            self.settings.email_smtp_host.trim()
+        };
+
+        if !from.is_empty() && !pass.is_empty() {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = r#"
+$ErrorActionPreference = 'Stop'
+$msg = New-Object System.Net.Mail.MailMessage
+$msg.From = $env:ISLE_MAIL_FROM
+$msg.To.Add($env:ISLE_MAIL_TO)
+$msg.Subject = $env:ISLE_MAIL_SUBJECT
+$msg.Body = $env:ISLE_MAIL_BODY
+$smtp = New-Object System.Net.Mail.SmtpClient($env:ISLE_MAIL_HOST, 587)
+$smtp.EnableSsl = $true
+$smtp.Credentials = New-Object System.Net.NetworkCredential($env:ISLE_MAIL_FROM, $env:ISLE_MAIL_PASS)
+$smtp.Send($msg)
+"#;
+            let out = std::process::Command::new("powershell.exe")
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    script,
+                ])
+                .env("ISLE_MAIL_FROM", from)
+                .env("ISLE_MAIL_PASS", pass)
+                .env("ISLE_MAIL_HOST", host)
+                .env("ISLE_MAIL_TO", &addr)
+                .env("ISLE_MAIL_SUBJECT", subject)
+                .env("ISLE_MAIL_BODY", body)
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            return match out {
+                Ok(res) if res.status.success() => done(format!("email sent to {to} ({addr})")),
+                Ok(res) => {
+                    let err = String::from_utf8_lossy(&res.stderr);
+                    failed(format!(
+                        "SMTP failed: {}",
+                        err.lines().next().unwrap_or("unknown error")
+                    ))
+                }
+                Err(e) => failed(format!("could not launch mailer: {e}")),
+            };
+        }
+
+        let mailto = format!(
+            "mailto:{addr}?subject={}&body={}",
+            super::web_search::url_encode(subject).replace('+', "%20"),
+            super::web_search::url_encode(body).replace('+', "%20"),
+        );
+        if open(&mailto) {
+            done(format!("opened email draft to {to} ({addr})"))
+        } else {
+            failed("could not open default email app")
         }
     }
 

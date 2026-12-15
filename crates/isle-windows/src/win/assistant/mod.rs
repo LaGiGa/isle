@@ -16,8 +16,8 @@ mod codex;
 mod context;
 mod engine;
 pub(super) mod models;
-pub(super) mod web_search;
 mod speech;
+pub(super) mod web_search;
 pub(super) use speech::{MESSAGE as SPEECH_MESSAGE, TALK_HOTKEY};
 
 use std::os::windows::process::CommandExt;
@@ -110,7 +110,8 @@ pub(super) struct Request {
     pub launch: ai::Launch,
     pub model: String,
     pub api: api::ApiConfig,
-    pub assistant_name: String,
+    pub profile: ai::Profile,
+    pub weather_city: String,
     pub resume: Option<String>,
     /// Isle's job, put together by the worker when the AI starts or takes it with the first request.
     pub instructions: String,
@@ -416,8 +417,8 @@ fn work(
         let job = !request.provider.takes_instructions() && request.asking.sent.is_none();
         if running.is_none() || job {
             let apps = super::desk::app_names();
-            request.instructions = ai::instructions_named(
-                &request.assistant_name,
+            request.instructions = ai::instructions_with_profile(
+                &request.profile,
                 request.asking.notifications.is_some(),
                 &apps,
             );
@@ -1106,7 +1107,15 @@ impl App {
                 api_key: self.settings.voice_api_key.clone(),
                 model: self.settings.voice_api_model.clone(),
             },
-            assistant_name: self.settings.assistant_display_name().to_owned(),
+            profile: ai::Profile {
+                assistant_name: self.settings.assistant_display_name().to_owned(),
+                user_name: self.settings.user_name.clone(),
+                personality: self.settings.assistant_personality.clone(),
+                morning_routine: self.settings.morning_routine.clone(),
+                contacts: self.settings.contacts.clone(),
+                app_aliases: self.settings.app_aliases.clone(),
+            },
+            weather_city: self.settings.weather_city.clone(),
             resume,
             instructions: String::new(),
             prompt: String::new(),
