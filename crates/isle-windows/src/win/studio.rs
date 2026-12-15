@@ -31,6 +31,13 @@ struct State {
     token: String,
     pending: Arc<Mutex<Option<Settings>>>,
     tts_text: Arc<Mutex<Option<String>>>,
+    action: Arc<Mutex<Option<Action>>>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Action {
+    CheckUpdates,
+    ClassicSettings,
 }
 
 static SERVER: OnceLock<State> = OnceLock::new();
@@ -58,18 +65,28 @@ pub fn take_tts_test() -> Option<String> {
         .and_then(|mut slot| slot.take())
 }
 
+/// Drains a pending UI action (check updates / open classic settings) on the island thread.
+pub fn take_action() -> Option<Action> {
+    SERVER
+        .get()
+        .and_then(|s| s.action.lock().ok())
+        .and_then(|mut slot| slot.take())
+}
+
 fn start_server(hwnd: HWND, settings_path: PathBuf) -> State {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind studio loopback");
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
     let token = random_token();
     let pending = Arc::new(Mutex::new(None));
     let tts_text = Arc::new(Mutex::new(None));
+    let action = Arc::new(Mutex::new(None));
     let hwnd_raw = hwnd.0 as isize;
 
     let t_token = token.clone();
     let t_path = settings_path.clone();
     let t_pending = pending.clone();
     let t_tts = tts_text.clone();
+    let t_action = action.clone();
     let _ = std::thread::Builder::new()
         .name("isle-studio".into())
         .spawn(move || {
@@ -78,9 +95,10 @@ fn start_server(hwnd: HWND, settings_path: PathBuf) -> State {
                 let path = t_path.clone();
                 let pend = t_pending.clone();
                 let tts = t_tts.clone();
+                let act = t_action.clone();
                 let _ = std::thread::Builder::new()
                     .name("isle-studio-req".into())
-                    .spawn(move || handle(stream, &tok, &path, hwnd_raw, &pend, &tts));
+                    .spawn(move || handle(stream, &tok, &path, hwnd_raw, &pend, &tts, &act));
             }
         });
 
@@ -89,6 +107,7 @@ fn start_server(hwnd: HWND, settings_path: PathBuf) -> State {
         token,
         pending,
         tts_text,
+        action,
     }
 }
 
@@ -123,6 +142,7 @@ fn handle(
     hwnd_raw: isize,
     pending: &Arc<Mutex<Option<Settings>>>,
     tts_text: &Arc<Mutex<Option<String>>>,
+    action: &Arc<Mutex<Option<Action>>>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let Some((method, target, hdr_token, body)) = read_http(&mut stream) else {
@@ -168,8 +188,39 @@ fn handle(
                 "ok": true,
                 "settings": settings,
                 "google_connected": super::google_calendar::is_connected(),
+                "starts_with_windows": super::tray::starts_with_windows(),
+                "version": env!("CARGO_PKG_VERSION"),
             });
             write_json(&mut stream, "200 OK", &resp);
+        }
+        ("POST", "/api/autostart") => {
+            let v: Value = serde_json::from_str(&body).unwrap_or_default();
+            let on = v["on"].as_bool().unwrap_or(false);
+            super::tray::set_starts_with_windows(on);
+            let actual = super::tray::starts_with_windows();
+            write_json(
+                &mut stream,
+                "200 OK",
+                &json!({"ok": true, "starts_with_windows": actual}),
+            );
+        }
+        ("POST", "/api/check-updates") => {
+            if let Ok(mut slot) = action.lock() {
+                *slot = Some(Action::CheckUpdates);
+            }
+            notify_island(hwnd_raw);
+            write_json(
+                &mut stream,
+                "200 OK",
+                &json!({"ok": true, "message": "Procurando novas versões no GitHub (LaGiGa/isle)…"}),
+            );
+        }
+        ("POST", "/api/classic-settings") => {
+            if let Ok(mut slot) = action.lock() {
+                *slot = Some(Action::ClassicSettings);
+            }
+            notify_island(hwnd_raw);
+            write_json(&mut stream, "200 OK", &json!({"ok": true}));
         }
         ("POST", "/api/settings") => {
             let parsed = Settings::parse(&body);

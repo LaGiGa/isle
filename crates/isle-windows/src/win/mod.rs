@@ -1191,6 +1191,12 @@ impl App {
                 if let Some(phrase) = studio::take_tts_test() {
                     self.speech.speak(&phrase);
                 }
+                if let Some(act) = studio::take_action() {
+                    match act {
+                        studio::Action::CheckUpdates => self.settings_update(),
+                        studio::Action::ClassicSettings => self.open_classic_settings(),
+                    }
+                }
                 done
             }
             assistant::SPEECH_MESSAGE => {
@@ -2339,9 +2345,14 @@ impl App {
         }
     }
 
-    /// Opens Settings (where it was last), or brings it to the front as it is (maximized stays so; minimized comes
-    /// back).
+    /// Opens the visual Isle Studio Configuration Center directly (no JSON, 100% visual).
     fn open_settings(&mut self) {
+        let _ = self.settings.save(&self.settings_path);
+        studio::open(self.island.hwnd, self.settings_path.clone());
+    }
+
+    /// Opens the classic Direct2D Settings window (accessible from Isle Studio if needed).
+    fn open_classic_settings(&mut self) {
         unsafe {
             if let Some(window) = &self.settings_window {
                 if windows::Win32::UI::WindowsAndMessaging::IsIconic(window.hwnd).as_bool() {

@@ -273,7 +273,7 @@ impl App {
     }
 
     /// The About page's update button: Update or Try again for a version found, Check now otherwise.
-    fn settings_update(&mut self) {
+    pub(super) fn settings_update(&mut self) {
         match self.updates.note().updating {
             Updating::Out(version) | Updating::Failed(version, _) => self.updates.install(version),
             Updating::Current => self.updates.look_now(),

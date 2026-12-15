@@ -6,6 +6,13 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.10] - 2026-12-15
+
+### Windows
+
+#### Changed
+- Clicking **Configurações** (on the island or tray menu) now opens the visual **Isle Studio** directly — matching the approved mockup with live island preview at the top, 1-click AI presets, voice/name personalization, WhatsApp/Email/Contacts, Google Calendar, code editors, **Start with Windows** toggle, and built-in **Check for updates** button.
+
 ## [1.8.9] - 2026-12-15
 
 ### Windows

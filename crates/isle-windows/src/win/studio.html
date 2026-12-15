@@ -6,36 +6,57 @@
 <title>Isle — Central do Assistente</title>
 <style>
   :root {
-    --bg: #0e1015; --card: #161922; --sidebar: #12141c; --input: #0c0e14;
-    --border: #262b38; --fg: #f1f5f9; --muted: #94a3b8;
+    --bg: #0c0e14; --card: #151822; --sidebar: #11131b; --input: #0b0d13;
+    --border: #252a38; --fg: #f1f5f9; --muted: #94a3b8;
     --primary: #6366f1; --primary-h: #818cf8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--fg); font-size: 13px; line-height: 1.45; }
-  .app { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
-  @media (max-width: 720px) { .app { grid-template-columns: 1fr; } .side { display: flex; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); } }
+  .app { display: grid; grid-template-columns: 235px 1fr; min-height: 100vh; }
+  @media (max-width: 740px) { .app { grid-template-columns: 1fr; } .side { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); } .side-foot { display: none; } }
   .side { background: var(--sidebar); border-right: 1px solid var(--border); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 16px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
-  .brand-dot { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg,#8b5cf6,#38bdf8); display: grid; place-items: center; font-weight: 700; color: #0b0c10; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+  .brand-dot { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg,#8b5cf6,#38bdf8); display: grid; place-items: center; font-weight: 700; color: #0b0c10; flex-shrink: 0; }
   .brand h1 { font-size: 15px; font-weight: 700; }
   .brand p { font-size: 11px; color: var(--muted); }
-  .nav { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; text-align: left; font-size: 13px; font-weight: 500; transition: 140ms; width: 100%; }
+  .nav { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; text-align: left; font-size: 13px; font-weight: 500; transition: 140ms; width: 100%; white-space: nowrap; }
   .nav:hover { background: rgba(255,255,255,0.05); color: var(--fg); }
   .nav.active { background: var(--primary); color: #fff; }
-  .main { padding: 24px 28px; max-width: 820px; width: 100%; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; }
-  .badge { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
-  .badge.ok { border-color: rgba(34,197,94,0.4); color: var(--ok); }
-  h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
-  .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 16px; }
+  .side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .main { padding: 18px 24px 28px; max-width: 880px; width: 100%; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: 11.5px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+  .badge.ok { border-color: rgba(34,197,94,0.45); color: var(--ok); }
+  /* Live Island Preview */
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 1px var(--g1,#8b5cf6), 0 0 20px rgba(56,189,248,0.35); }
+    50% { box-shadow: 0 0 0 2px var(--g1,#8b5cf6), 0 0 36px rgba(56,189,248,0.65); }
+  }
+  @keyframes wave { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+  .preview-wrap { border: 1px solid var(--border); border-radius: 16px; background: var(--card); overflow: hidden; margin-bottom: 18px; }
+  .preview-head { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .preview-stage { min-height: 152px; display: flex; flex-direction: column; align-items: center; padding: 12px 14px 14px;
+    background: radial-gradient(circle at 20% 20%, rgba(56,189,248,0.16), transparent 45%), radial-gradient(circle at 80% 25%, rgba(139,92,246,0.22), transparent 50%), linear-gradient(180deg, rgba(15,23,42,0.6), rgba(15,23,42,0.12)); }
+  .island { background: #0a0b0f; color: #f8fafc; transition: all 240ms ease; box-shadow: 0 14px 36px rgba(0,0,0,0.55); max-width: 100%; }
+  .island.glass { background: rgba(15,18,26,0.78); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.16); }
+  .island.glow { animation: pulseGlow 1.5s ease-in-out infinite; }
+  .island.pill { border-radius: 22px; }
+  .island.notch { border-radius: 0 0 18px 18px; margin-top: -12px; }
+  .wave-b { width: 4px; border-radius: 9px; animation: wave 0.85s ease-in-out infinite; }
+  .sim-btn { padding: 4px 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--input); color: var(--muted); font-size: 11.5px; cursor: pointer; }
+  .sim-btn:hover, .sim-btn.active { border-color: var(--primary); color: var(--fg); background: rgba(99,102,241,0.15); }
+  /* Forms & Cards */
+  h2 { font-size: 17px; font-weight: 700; margin-bottom: 3px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; }
   .pane { display: none; }
   .pane.active { display: block; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px; margin-bottom: 13px; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 13px; }
   .preset { padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--input); color: var(--fg); cursor: pointer; text-align: left; transition: 140ms; }
   .preset:hover { border-color: var(--primary-h); }
-  .preset.active { border-color: var(--primary); background: rgba(99,102,241,0.14); }
+  .preset.active { border-color: var(--primary); background: rgba(99,102,241,0.16); }
   .preset-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13.5px; }
   .tag-free { font-size: 10.5px; padding: 2px 6px; border-radius: 6px; background: rgba(34,197,94,0.15); color: var(--ok); font-weight: 600; }
   .preset-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
@@ -58,7 +79,7 @@
   .msg { font-size: 12px; margin-top: 8px; min-height: 18px; }
   .msg.ok { color: var(--ok); } .msg.warn { color: var(--warn); } .msg.err { color: var(--err); } .msg.muted { color: var(--muted); }
   .chip { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--input); color: var(--fg); cursor: pointer; font-size: 12px; }
-  .chip.active, .chip:hover { border-color: var(--primary); background: rgba(99,102,241,0.16); }
+  .chip:hover { border-color: var(--primary); background: rgba(99,102,241,0.16); }
   .item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 9px; background: var(--input); border: 1px solid var(--border); margin-bottom: 6px; font-size: 12.5px; }
   .del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; }
   .del:hover { color: var(--err); }
@@ -71,27 +92,56 @@
 <div class="app">
   <aside class="side">
     <div class="brand">
-      <div class="brand-dot">✦</div>
-      <div><h1>Isle Studio</h1><p>Configuração Visual</p></div>
+      <div class="brand-dot" id="brand-dot">✦</div>
+      <div><h1>Isle Studio</h1><p id="ver-label">v1.8.10 • Windows 11</p></div>
     </div>
     <button class="nav active" onclick="tab('ai',this)">⚡ Inteligência Artificial</button>
     <button class="nav" onclick="tab('voice',this)">🎙️ Nome & Voz</button>
     <button class="nav" onclick="tab('comm',this)">💬 WhatsApp & E-mail</button>
     <button class="nav" onclick="tab('cal',this)">📅 Google Agenda</button>
     <button class="nav" onclick="tab('editors',this)">💻 Editores & Apelidos</button>
-    <button class="nav" onclick="tab('look',this)">🎨 Ilha & Aparência</button>
+    <button class="nav" onclick="tab('look',this)">🎨 Ilha & Sistema</button>
+    <div class="side-foot">
+      <button class="btn sm" style="width:100%" onclick="checkUpdates()">🔄 Procurar atualizações</button>
+      <button class="btn sm" style="width:100%;opacity:0.75" onclick="openClassic()">⚙️ Ajustes clássicos</button>
+      <div id="upd-msg" style="font-size:11px;color:var(--muted);padding:0 4px"></div>
+    </div>
   </aside>
 
   <main class="main">
     <div class="topbar">
-      <div id="status-summary" style="font-size:12px;color:var(--muted)">Carregando configurações do Isle…</div>
-      <span id="save-badge" class="badge">Pronto</span>
+      <div class="pills">
+        <span class="badge">👤 <strong id="p-user">Você</strong></span>
+        <span class="badge">🎙️ Chamar: <strong id="p-bot">Isle</strong></span>
+        <span class="badge">⚡ <strong id="p-model">—</strong></span>
+        <span class="badge" id="p-boot-badge">🪟 Início Windows: —</span>
+      </div>
+      <span id="save-badge" class="badge ok">✓ Tudo salvo</span>
+    </div>
+
+    <!-- LIVE ISLAND PREVIEW -->
+    <div class="preview-wrap">
+      <div class="preview-head">
+        <span style="font-size:11.5px;color:var(--muted);font-weight:600">Prévia ao vivo da Ilha no topo da tela</span>
+        <div class="flex" style="gap:5px">
+          <button class="sim-btn active" data-m="morning" onclick="setMode('morning')">☀️ "Bom dia"</button>
+          <button class="sim-btn" data-m="idle" onclick="setMode('idle')">Repouso</button>
+          <button class="sim-btn" data-m="listen" onclick="setMode('listen')">Ouvindo</button>
+          <button class="sim-btn" data-m="comm" onclick="setMode('comm')">WhatsApp</button>
+          <button class="sim-btn" data-m="search" onclick="setMode('search')">Dólar / Clima</button>
+          <button class="sim-btn" data-m="agent" onclick="setMode('agent')">Aprovar Editor</button>
+        </div>
+      </div>
+      <div class="preview-stage">
+        <div id="island-box" class="island pill"></div>
+        <div id="preview-note" style="margin-top:auto;padding-top:12px;font-size:11.5px;color:var(--muted);text-align:center"></div>
+      </div>
     </div>
 
     <!-- 1. INTELIGÊNCIA ARTIFICIAL -->
     <section id="pane-ai" class="pane active">
       <h2>Inteligência Artificial</h2>
-      <p class="sub">Escolha qual IA usar — o endereço e os modelos são preenchidos automaticamente. Só colar sua chave!</p>
+      <p class="sub">Clique no provedor abaixo — o endereço e os modelos são preenchidos sozinhos. Só colar sua chave!</p>
 
       <div class="grid3">
         <button class="preset" data-p="groq" onclick="pickPreset('groq')">
@@ -353,10 +403,28 @@
       </div>
     </section>
 
-    <!-- 6. ILHA & APARÊNCIA -->
+    <!-- 6. ILHA & SISTEMA -->
     <section id="pane-look" class="pane">
-      <h2>Ilha & Aparência</h2>
-      <p class="sub">Ajuste o visual, idioma e comportamento da ilha no Windows 11.</p>
+      <h2>Ilha, Aparência & Inicialização do Windows</h2>
+      <p class="sub">Controle inicialização automática, visual da ilha, idioma e atualizações.</p>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-weight:600">🪟 Iniciar automaticamente quando o Windows ligar</div>
+            <div style="font-size:12px;color:var(--muted)">Abre o Isle automaticamente assim que você entra no Windows 11.</div>
+          </div>
+          <input type="checkbox" id="f-autostart" onchange="toggleAutostart(this.checked)">
+        </div>
+        <div class="row">
+          <div>
+            <div style="font-weight:600">🔄 Procurar atualizações automaticamente</div>
+            <div style="font-size:12px;color:var(--muted)">Verifica novas versões do seu fork no GitHub (LaGiGa/isle).</div>
+          </div>
+          <input type="checkbox" id="f-check-updates" onchange="saveNow()">
+        </div>
+      </div>
+
       <div class="card">
         <div class="grid2">
           <div>
@@ -407,9 +475,15 @@ const PRESETS = {
   openrouter: { url:'https://openrouter.ai/api/v1', models:['meta-llama/llama-3.3-70b-instruct:free','google/gemini-2.0-flash-exp:free','deepseek/deepseek-chat'], tip:'Chave gratuita em openrouter.ai/keys.' },
   ollama:     { url:'http://localhost:11434/v1', models:['llama3.2','qwen2.5:7b','gemma3:4b'], tip:'Roda 100% local no seu PC (ollama.com), não precisa de API Key.' }
 };
+const COLORS = {
+  cloud: ['#a78bfa','#38bdf8'], cobalt: ['#60a5fa','#2563eb'],
+  violet: ['#a855f7','#ec4899'], mint: ['#34d399','#22d3ee'], coral: ['#fb923c','#f43f5e']
+};
 
 let cfg = {};
 let gcalConnected = false;
+let autostart = false;
+let previewMode = 'morning';
 let saveTimer = null;
 
 async function api(path, body) {
@@ -430,15 +504,56 @@ function tab(id, btn) {
   btn.classList.add('active');
 }
 
-function togglePass(id) {
-  const el = document.getElementById(id);
-  el.type = el.type === 'password' ? 'text' : 'password';
+function setMode(m) {
+  previewMode = m;
+  document.querySelectorAll('.sim-btn').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+  renderPreview();
 }
 
-function setBotName(n) {
-  document.getElementById('f-bot-name').value = n;
-  saveNow();
+function renderPreview() {
+  const box = document.getElementById('island-box');
+  const note = document.getElementById('preview-note');
+  const bot = (cfg.assistant_name || 'Isle').trim() || 'Isle';
+  const user = (cfg.user_name || 'você').trim() || 'você';
+  const [c1, c2] = COLORS[cfg.bot_color] || COLORS.cloud;
+  const grad = `linear-gradient(135deg,${c1},${c2})`;
+  document.getElementById('brand-dot').style.background = grad;
+  box.style.setProperty('--g1', c1);
+
+  const shape = cfg.shape === 'notch' ? 'notch' : 'pill';
+  const look = cfg.look === 'glass' ? 'glass' : '';
+  const glow = previewMode === 'idle' ? '' : 'glow';
+  box.className = `island ${shape} ${look} ${glow}`;
+
+  if (previewMode === 'idle') {
+    box.style.padding = '7px 16px'; box.style.width = 'auto';
+    box.innerHTML = `<div class="flex" style="font-size:12px;gap:10px"><strong>19:05</strong><span style="opacity:.3">•</span><span style="display:flex;align-items:center;gap:6px;color:#cbd5e1"><span style="width:8px;height:8px;border-radius:99px;background:${cfg.voice_wake_word?'#22c55e':'#64748b'}"></span>${cfg.voice_wake_word ? `Ouvindo "${esc(bot)}"` : 'Em repouso'}</span></div>`;
+    note.textContent = cfg.voice_wake_word ? `Microfone pronto: fale "${bot}" para acordar.` : 'Escuta contínua desligada (use o atalho ou clique na ilha).';
+  } else if (previewMode === 'morning') {
+    box.style.padding = '12px 16px'; box.style.width = '460px';
+    box.innerHTML = `<div style="display:flex;gap:12px;align-items:flex-start"><div style="width:34px;height:34px;border-radius:99px;background:${grad};display:flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0"><span style="width:5px;height:5px;border-radius:99px;background:#0b0c10"></span><span style="width:5px;height:5px;border-radius:99px;background:#0b0c10"></span></div><div><div style="font-size:11px;color:#94a3b8">“${esc(bot)}, bom dia!”</div><div style="font-size:13px;margin-top:2px">Bom dia, <strong>${esc(user)}</strong>! Clima <strong>27°C</strong>, dólar <strong>R$ 5,77</strong> e <strong>2 reuniões</strong> na agenda hoje.</div></div></div>`;
+    note.textContent = `Responde chamando você de "${user}" com clima, dólar e Google Agenda.`;
+  } else if (previewMode === 'listen') {
+    box.style.padding = '11px 16px'; box.style.width = '340px';
+    box.innerHTML = `<div style="display:flex;align-items:center;gap:12px"><div style="width:34px;height:34px;border-radius:99px;background:${grad};display:flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0"><span style="width:5px;height:7px;border-radius:99px;background:#0b0c10"></span><span style="width:5px;height:7px;border-radius:99px;background:#0b0c10"></span></div><div style="flex:1"><div style="font-size:11px;color:${c2};font-weight:600">${esc(bot)} está ouvindo…</div><div style="font-size:13px">Pode falar seu comando</div></div><div style="display:flex;gap:3px;height:18px;align-items:center"><span class="wave-b" style="height:10px;background:${c2}"></span><span class="wave-b" style="height:18px;background:${c1};animation-delay:.15s"></span><span class="wave-b" style="height:13px;background:${c2};animation-delay:.3s"></span></div></div>`;
+    note.textContent = 'A borda pulsa na cor escolhida acompanhando sua voz.';
+  } else if (previewMode === 'comm') {
+    box.style.padding = '12px 16px'; box.style.width = '450px';
+    box.innerHTML = `<div style="font-size:11px;color:#94a3b8">“${esc(bot)}, manda um WhatsApp pro João dizendo que chego em 10 min”</div><div style="font-size:13px;margin-top:3px">Pronto, <strong>${esc(user)}</strong>! Abri o WhatsApp do <strong>João</strong> com a mensagem pronta.</div>`;
+    note.textContent = 'Usa seus contatos salvos na aba WhatsApp & E-mail.';
+  } else if (previewMode === 'search') {
+    box.style.padding = '12px 16px'; box.style.width = '450px';
+    box.innerHTML = `<div style="font-size:11px;color:#94a3b8">“${esc(bot)}, quanto tá o dólar e o Bitcoin?”</div><div style="font-size:13px;margin-top:3px">Dólar em <strong>R$ 5,77</strong> e Bitcoin em <strong>R$ 262.025</strong> (ao vivo).</div>`;
+    note.textContent = 'Pesquisa ao vivo de clima, dólar, euro, cripto e preços na web.';
+  } else if (previewMode === 'agent') {
+    box.style.padding = '12px 16px'; box.style.width = '440px';
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:6px"><strong>🟠 Claude Code / Antigravity pede permissão</strong><span style="color:#94a3b8">isle</span></div><div class="mono" style="background:rgba(255,255,255,0.06);padding:6px 9px;border-radius:7px;color:#a5f3fc;font-size:11.5px">cargo build --release -p isle-windows</div>`;
+    note.textContent = 'Aprove ou negue comandos dos seus editores direto na ilha.';
+  }
 }
+
+function togglePass(id) { const el = document.getElementById(id); el.type = el.type === 'password' ? 'text' : 'password'; }
+function setBotName(n) { document.getElementById('f-bot-name').value = n; saveNow(); }
 
 function pickPreset(id) {
   const p = PRESETS[id];
@@ -456,13 +571,9 @@ function pickPreset(id) {
 function highlightPresetByUrl(url) {
   const u = (url || '').toLowerCase();
   let match = '';
-  for (const [k, v] of Object.entries(PRESETS)) {
-    if (u.startsWith(v.url.toLowerCase())) { match = k; break; }
-  }
+  for (const [k, v] of Object.entries(PRESETS)) { if (u.startsWith(v.url.toLowerCase())) { match = k; break; } }
   document.querySelectorAll('.preset').forEach(b => b.classList.toggle('active', b.dataset.p === match));
-  if (match) {
-    document.getElementById('model-list').innerHTML = PRESETS[match].models.map(m => `<option value="${m}">`).join('');
-  }
+  if (match) document.getElementById('model-list').innerHTML = PRESETS[match].models.map(m => `<option value="${m}">`).join('');
 }
 
 function fillForm() {
@@ -499,6 +610,8 @@ function fillForm() {
   document.getElementById('f-ag-codex').checked = !!cfg.agent_alerts_codex;
   document.getElementById('f-read-notifs').checked = !!cfg.voice_read_notifications;
 
+  document.getElementById('f-autostart').checked = autostart;
+  document.getElementById('f-check-updates').checked = cfg.check_updates !== false;
   document.getElementById('f-lang').value = cfg.language || '';
   document.getElementById('f-shape').value = cfg.shape || 'pill';
   document.getElementById('f-look').value = cfg.look || 'black';
@@ -507,6 +620,7 @@ function fillForm() {
   renderContacts();
   renderAliases();
   updateHeader();
+  renderPreview();
 }
 
 function collectForm() {
@@ -543,6 +657,7 @@ function collectForm() {
   cfg.agent_alerts_codex = document.getElementById('f-ag-codex').checked;
   cfg.voice_read_notifications = document.getElementById('f-read-notifs').checked;
 
+  cfg.check_updates = document.getElementById('f-check-updates').checked;
   cfg.language = document.getElementById('f-lang').value;
   cfg.shape = document.getElementById('f-shape').value;
   cfg.look = document.getElementById('f-look').value;
@@ -552,30 +667,48 @@ function collectForm() {
 
 function saveSoon() {
   clearTimeout(saveTimer);
+  collectForm();
+  updateHeader();
+  renderPreview();
   document.getElementById('save-badge').textContent = 'Salvando…';
-  saveTimer = setTimeout(saveNow, 450);
+  saveTimer = setTimeout(saveNow, 400);
 }
 
 async function saveNow() {
   clearTimeout(saveTimer);
   collectForm();
+  updateHeader();
+  renderPreview();
   try {
     const res = await api('/api/settings', cfg);
     const b = document.getElementById('save-badge');
-    if (res.ok) {
-      b.className = 'badge ok';
-      b.textContent = '✓ Salvo no Isle';
-      updateHeader();
-    }
-  } catch (e) {
-    document.getElementById('save-badge').textContent = 'Erro ao salvar';
-  }
+    if (res.ok) { b.className = 'badge ok'; b.textContent = '✓ Salvo no Isle'; }
+  } catch (e) { document.getElementById('save-badge').textContent = 'Erro ao salvar'; }
 }
 
+async function toggleAutostart(on) {
+  const res = await api('/api/autostart', { on });
+  autostart = !!res.starts_with_windows;
+  document.getElementById('f-autostart').checked = autostart;
+  updateHeader();
+}
+
+async function checkUpdates() {
+  const el = document.getElementById('upd-msg');
+  el.textContent = '⏳ Procurando…';
+  const res = await api('/api/check-updates', {});
+  el.textContent = res.message || 'Verificação iniciada!';
+}
+
+async function openClassic() { await api('/api/classic-settings', {}); }
+
 function updateHeader() {
-  const user = cfg.user_name ? `👤 ${cfg.user_name} • ` : '';
-  const bot = cfg.assistant_name || 'Isle';
-  document.getElementById('status-summary').textContent = `${user}🎙️ Chamar: "${bot}" • ⚡ Modelo: ${cfg.voice_api_model || 'padrão'}`;
+  document.getElementById('p-user').textContent = cfg.user_name || 'Você';
+  document.getElementById('p-bot').textContent = cfg.assistant_name || 'Isle';
+  document.getElementById('p-model').textContent = cfg.voice_api_model || 'padrão';
+  const bb = document.getElementById('p-boot-badge');
+  bb.textContent = autostart ? '🪟 Inicia com Windows: Sim' : '🪟 Inicia com Windows: Não';
+  bb.className = 'badge' + (autostart ? ' ok' : '');
   document.getElementById('gcal-status').textContent = gcalConnected
     ? '✅ Conta Google conectada — leitura e criação automática por voz ativas.'
     : 'Não conectado. Preencha Client ID/Secret abaixo e clique em Conectar.';
@@ -601,8 +734,7 @@ function addContact() {
   document.getElementById('nc-name').value = '';
   document.getElementById('nc-phone').value = '';
   document.getElementById('nc-email').value = '';
-  renderContacts();
-  saveNow();
+  renderContacts(); saveNow();
 }
 function delContact(i) { cfg.contacts.splice(i, 1); renderContacts(); saveNow(); }
 
@@ -623,51 +755,40 @@ function addAlias() {
   cfg.app_aliases.push({ say, target });
   document.getElementById('na-say').value = '';
   document.getElementById('na-target').value = '';
-  renderAliases();
-  saveNow();
+  renderAliases(); saveNow();
 }
 function delAlias(i) { cfg.app_aliases.splice(i, 1); renderAliases(); saveNow(); }
 
 async function testApi() {
   await saveNow();
   const el = document.getElementById('api-tip');
-  el.className = 'msg muted';
-  el.textContent = '⏳ Testando conexão real com a API…';
-  const res = await api('/api/test-api', {
-    url: cfg.voice_api_url, key: cfg.voice_api_key, model: cfg.voice_api_model
-  });
+  el.className = 'msg muted'; el.textContent = '⏳ Testando conexão real com a API…';
+  const res = await api('/api/test-api', { url: cfg.voice_api_url, key: cfg.voice_api_key, model: cfg.voice_api_model });
   el.className = 'msg ' + (res.ok ? 'ok' : 'err');
   el.textContent = res.ok ? `✅ ${res.message}` : `❌ ${res.message}`;
 }
-
 async function testTts() {
   await saveNow();
   const el = document.getElementById('tts-msg');
-  el.className = 'msg muted';
-  el.textContent = '🔊 Falando no alto-falante do Windows…';
+  el.className = 'msg muted'; el.textContent = '🔊 Falando no alto-falante do Windows…';
   const res = await api('/api/test-tts', {});
   el.className = 'msg ' + (res.ok ? 'ok' : 'err');
   el.textContent = res.ok ? '✅ Voz reproduzida!' : '❌ ' + res.message;
 }
-
 async function testIcs() {
   await saveNow();
   const el = document.getElementById('ics-msg');
-  el.className = 'msg muted';
-  el.textContent = '⏳ Validando link iCal…';
+  el.className = 'msg muted'; el.textContent = '⏳ Validando link iCal…';
   const res = await api('/api/test-ics', { url: cfg.google_calendar_ics_url });
   el.className = 'msg ' + (res.ok ? 'ok' : (res.warn ? 'warn' : 'err'));
   el.textContent = res.message;
 }
-
 async function toggleGcal() {
   await saveNow();
   const el = document.getElementById('gcal-msg');
-  el.className = 'msg muted';
-  el.textContent = gcalConnected ? 'Desconectando…' : '🌐 Abrindo login do Google no navegador…';
+  el.className = 'msg muted'; el.textContent = gcalConnected ? 'Desconectando…' : '🌐 Abrindo login do Google…';
   const res = await api('/api/google-oauth', {});
-  el.className = 'msg ' + (res.ok ? 'ok' : 'err');
-  el.textContent = res.message;
+  el.className = 'msg ' + (res.ok ? 'ok' : 'err'); el.textContent = res.message;
   if (res.connected !== undefined) { gcalConnected = res.connected; updateHeader(); }
 }
 
@@ -677,6 +798,8 @@ function esc(s) { return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
   const data = await api('/api/settings');
   cfg = data.settings || {};
   gcalConnected = !!data.google_connected;
+  autostart = !!data.starts_with_windows;
+  if (data.version) document.getElementById('ver-label').textContent = `v${data.version} • Windows 11`;
   fillForm();
 })();
 </script>
