@@ -6,6 +6,13 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.14] - 2026-12-16
+
+### Windows
+
+#### Added
+- **Instant voice stop / silence command ("Jarvis, parar")**: saying *"Jarvis, parar"*, *"para aí Jarvis"*, *"silêncio"*, *"cancela"*, *"pode parar"* or *"não precisa falar nada, Jarvis"* immediately cuts TTS playback, stops any ongoing AI turn, and closes the island silently without calling the API or speaking back.
+
 ## [1.8.13] - 2026-12-16
 
 ### Windows

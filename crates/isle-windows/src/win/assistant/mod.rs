@@ -1486,8 +1486,34 @@ impl App {
                         self.refit();
                     }
                 }
+                super::speech::Event::StopNow => {
+                    self.speech.active_listening = false;
+                    self.speech.stop_speaking();
+                    self.speech.cancel_listen();
+                    self.assistant.stop();
+                    self.assistant.listen_after_tts = false;
+                    self.assistant.close_after_tts = false;
+                    if self.island.state == State::Voice {
+                        self.island
+                            .go(&self.graphics, State::Closed, &self.settings);
+                        self.follow_ticks();
+                    }
+                }
                 super::speech::Event::Command(text) => {
                     self.speech.active_listening = false;
+                    if super::speech::is_stop_command(&text) {
+                        self.speech.stop_speaking();
+                        self.speech.cancel_listen();
+                        self.assistant.stop();
+                        self.assistant.listen_after_tts = false;
+                        self.assistant.close_after_tts = false;
+                        if self.island.state == State::Voice {
+                            self.island
+                                .go(&self.graphics, State::Closed, &self.settings);
+                            self.follow_ticks();
+                        }
+                        continue;
+                    }
                     if !self.assistant_usable() {
                         continue;
                     }

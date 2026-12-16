@@ -75,6 +75,8 @@ pub enum Event {
     Error(String),
     /// TTS finished speaking (used to auto-listen when `report.listen == true`).
     TtsFinished,
+    /// Instant stop/silence command ("Jarvis, parar", "silêncio", "não precisa falar") — halt everything silently.
+    StopNow,
 }
 
 /// Snapshot of speech-relevant settings shared with the background worker.
@@ -351,32 +353,62 @@ fn mic_worker(
                     if SPEAKING.load(Ordering::Relaxed) || cancel.load(Ordering::Relaxed) {
                         continue;
                     }
-                    if let Ok(text) = transcribe_wav(&config, &wav)
-                        && let Some(after_wake) = match_wake_word(&text, &config.assistant_name)
-                    {
-                        if after_wake.is_empty() {
-                            // User said just the wake word (e.g. "E aí, Jarvis") -> open listening and capture command!
-                            push_event(hwnd_raw, &events, Event::WakeTriggered);
-                            push_event(hwnd_raw, &events, Event::ListeningStarted);
-                            match record_utterance(&cancel, Duration::from_secs(6), true) {
-                                Ok(Some(cmd_wav)) => match transcribe_wav(&config, &cmd_wav) {
-                                    Ok(cmd_text) => {
-                                        let trimmed = cmd_text.trim().to_owned();
-                                        if trimmed.is_empty() {
-                                            push_event(hwnd_raw, &events, Event::ListeningStopped);
-                                        } else {
-                                            push_event(hwnd_raw, &events, Event::Command(trimmed));
+                    if let Ok(text) = transcribe_wav(&config, &wav) {
+                        if is_stop_with_wake(&text, &config.assistant_name) {
+                            SPEAKING.store(false, Ordering::Relaxed);
+                            unsafe {
+                                let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+                            }
+                            push_event(hwnd_raw, &events, Event::StopNow);
+                            continue;
+                        }
+                        if let Some(after_wake) = match_wake_word(&text, &config.assistant_name) {
+                            if is_stop_command(&after_wake) {
+                                SPEAKING.store(false, Ordering::Relaxed);
+                                unsafe {
+                                    let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+                                }
+                                push_event(hwnd_raw, &events, Event::StopNow);
+                                continue;
+                            }
+                            if after_wake.is_empty() {
+                                // User said just the wake word (e.g. "E aí, Jarvis") -> open listening and capture command!
+                                push_event(hwnd_raw, &events, Event::WakeTriggered);
+                                push_event(hwnd_raw, &events, Event::ListeningStarted);
+                                match record_utterance(&cancel, Duration::from_secs(6), true) {
+                                    Ok(Some(cmd_wav)) => match transcribe_wav(&config, &cmd_wav) {
+                                        Ok(cmd_text) => {
+                                            let trimmed = cmd_text.trim().to_owned();
+                                            if trimmed.is_empty() {
+                                                push_event(
+                                                    hwnd_raw,
+                                                    &events,
+                                                    Event::ListeningStopped,
+                                                );
+                                            } else if is_stop_command(&trimmed) {
+                                                push_event(hwnd_raw, &events, Event::StopNow);
+                                            } else {
+                                                push_event(
+                                                    hwnd_raw,
+                                                    &events,
+                                                    Event::Command(trimmed),
+                                                );
+                                            }
                                         }
+                                        Err(err) => {
+                                            push_event(hwnd_raw, &events, Event::Error(err))
+                                        }
+                                    },
+                                    Ok(None) => {
+                                        push_event(hwnd_raw, &events, Event::ListeningStopped)
                                     }
                                     Err(err) => push_event(hwnd_raw, &events, Event::Error(err)),
-                                },
-                                Ok(None) => push_event(hwnd_raw, &events, Event::ListeningStopped),
-                                Err(err) => push_event(hwnd_raw, &events, Event::Error(err)),
+                                }
+                                MIC_LEVEL.store(0, Ordering::Relaxed);
+                            } else {
+                                // User said wake word + full command in one breath (e.g. "E aí Jarvis, boa noite")!
+                                push_event(hwnd_raw, &events, Event::Command(after_wake));
                             }
-                            MIC_LEVEL.store(0, Ordering::Relaxed);
-                        } else {
-                            // User said wake word + full command in one breath (e.g. "E aí Jarvis, boa noite")!
-                            push_event(hwnd_raw, &events, Event::Command(after_wake));
                         }
                     }
                 }
@@ -1210,6 +1242,82 @@ fn b64_decode(input: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+/// Returns true when the user issues an instant stop/silence command ("Jarvis, parar", "silêncio", "cancela", "não precisa falar").
+pub fn is_stop_command(text: &str) -> bool {
+    let lower = normalize_word(text);
+    if lower.is_empty() {
+        return false;
+    }
+    if matches!(
+        lower.as_str(),
+        "para"
+            | "parar"
+            | "pare"
+            | "stop"
+            | "quiet"
+            | "silencio"
+            | "quieto"
+            | "chega"
+            | "cancela"
+            | "cancelar"
+            | "cancel"
+            | "shush"
+    ) {
+        return true;
+    }
+    [
+        "pode parar",
+        "para de falar",
+        "pare de falar",
+        "para ai",
+        "parar agora",
+        "cala a boca",
+        "fica quieto",
+        "fique quieto",
+        "nao precisa falar",
+        "nao fale",
+        "nao fala",
+        "deixa pra la",
+        "esquece",
+        "cancelar tudo",
+        "shut up",
+        "stop talking",
+    ]
+    .iter()
+    .any(|kw| lower.contains(kw))
+}
+
+/// Returns true if the utterance contains both the assistant's name (anywhere in the sentence) and a stop/silence command
+/// (e.g. "Jarvis, parar", "para aí Jarvis", "não precisa falar nada não, Jarvis").
+fn is_stop_with_wake(text: &str, assistant_name: &str) -> bool {
+    let wake = normalize_word(assistant_name);
+    if wake.is_empty() {
+        return false;
+    }
+    let norm = normalize_word(text);
+    let words: Vec<&str> = norm.split_whitespace().collect();
+    let wake_parts: Vec<&str> = wake.split_whitespace().collect();
+    let has_wake = !wake_parts.is_empty()
+        && words.len() >= wake_parts.len()
+        && (0..=words.len() - wake_parts.len()).any(|i| {
+            wake_parts
+                .iter()
+                .enumerate()
+                .all(|(j, part)| fuzzy_word_match(words[i + j], part))
+        });
+    if !has_wake {
+        return false;
+    }
+    // Check both the full sentence and the sentence with the assistant's name removed.
+    let without_wake: String = words
+        .iter()
+        .copied()
+        .filter(|w| !wake_parts.iter().any(|p| fuzzy_word_match(w, p)))
+        .collect::<Vec<_>>()
+        .join(" ");
+    is_stop_command(&norm) || is_stop_command(&without_wake)
 }
 
 /// Returns true when the user signals the conversation is over (e.g. "por enquanto é só isso", "valeu Jarvis").
