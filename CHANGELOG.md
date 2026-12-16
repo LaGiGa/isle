@@ -6,6 +6,13 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.15] - 2026-12-16
+
+### Windows
+
+#### Fixed
+- **Real barge-in interruption for "Jarvis, parar"**: previously the microphone paused while TTS was speaking (`SPEAKING == true`), so saying *"Jarvis, parar"* mid-sentence was ignored until the assistant finished talking. Now the microphone stays active in barge-in mode (higher RMS threshold to ignore speaker echo) and immediately cuts audio (`SND_PURGE`) and closes the island the moment you say *"Jarvis, parar"*, *"para"*, *"silêncio"* or *"cancela"*.
+
 ## [1.8.14] - 2026-12-16
 
 ### Windows

@@ -42,6 +42,10 @@ const CHUNK_BYTES: usize = CHUNK_SAMPLES * 2;
 const NUM_BUFFERS: usize = 4;
 /// Energy threshold (RMS normalized 0.0..1.0) to detect speech vs background room noise.
 const SPEECH_RMS_THRESHOLD: f32 = 0.005;
+/// Higher RMS threshold used while TTS is speaking (barge-in) so speaker echo is ignored while user voice interrupts.
+const BARGE_IN_RMS_THRESHOLD: f32 = 0.018;
+/// Silence after speech that ends a barge-in interrupt check (450ms for snappy "Jarvis, parar").
+const SILENCE_END_BARGE_MS: u64 = 450;
 /// Silence after speech that ends an active voice command (1.6s — lets you pause naturally to breathe/think).
 const SILENCE_END_ACTIVE_MS: u64 = 1600;
 /// Silence after speech that ends a background wake-word utterance (1.1s — captures full command in one breath).
@@ -305,6 +309,14 @@ fn mic_worker(
                         let cleaned = text.trim().to_owned();
                         if cleaned.is_empty() {
                             push_event(hwnd_raw, &events, Event::ListeningStopped);
+                        } else if is_stop_command(&cleaned)
+                            || is_stop_with_wake(&cleaned, &config.assistant_name)
+                        {
+                            SPEAKING.store(false, Ordering::Relaxed);
+                            unsafe {
+                                let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+                            }
+                            push_event(hwnd_raw, &events, Event::StopNow);
                         } else {
                             push_event(hwnd_raw, &events, Event::Command(cleaned));
                         }
@@ -319,9 +331,20 @@ fn mic_worker(
         }
 
         if config.wake_enabled {
-            // Pause wake listening while TTS is speaking so it doesn't trigger on itself.
+            // While TTS is speaking, listen in barge-in mode (higher RMS threshold) ONLY for stop commands
+            // like "Jarvis, parar" / "silêncio" / "pode parar" so the user can interrupt mid-sentence!
             if SPEAKING.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(120));
+                if let Ok(Some(wav)) = record_barge_in(&cancel)
+                    && SPEAKING.load(Ordering::Relaxed)
+                    && let Ok(text) = transcribe_wav(&config, &wav)
+                    && (is_stop_with_wake(&text, &config.assistant_name) || is_stop_command(&text))
+                {
+                    SPEAKING.store(false, Ordering::Relaxed);
+                    unsafe {
+                        let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+                    }
+                    push_event(hwnd_raw, &events, Event::StopNow);
+                }
                 continue;
             }
             cancel.store(false, Ordering::Relaxed);
@@ -599,6 +622,128 @@ fn record_utterance_wake(rx: &Receiver<Cmd>, config: &mut Config, cancel: &Atomi
     }
 
     outcome
+}
+
+/// Short, high-threshold microphone capture used while TTS is speaking (barge-in)
+/// to catch "Jarvis, parar" / "silêncio" without sleeping through the entire reply.
+fn record_barge_in(cancel: &AtomicBool) -> Result<Option<Vec<u8>>, String> {
+    let format = WAVEFORMATEX {
+        wFormatTag: WAVE_FORMAT_PCM as u16,
+        nChannels: CHANNELS,
+        nSamplesPerSec: SAMPLE_RATE,
+        nAvgBytesPerSec: SAMPLE_RATE * u32::from(CHANNELS) * u32::from(BITS_PER_SAMPLE / 8),
+        nBlockAlign: CHANNELS * (BITS_PER_SAMPLE / 8),
+        wBitsPerSample: BITS_PER_SAMPLE,
+        cbSize: 0,
+    };
+
+    let mut hwi = HWAVEIN::default();
+    if unsafe {
+        waveInOpen(
+            Some(&mut hwi),
+            WAVE_MAPPER,
+            &format,
+            None,
+            None,
+            windows::Win32::Media::Audio::CALLBACK_NULL,
+        )
+    } != 0
+    {
+        std::thread::sleep(Duration::from_millis(120));
+        return Ok(None);
+    }
+
+    let mut raw_bufs: Vec<Vec<u8>> = (0..NUM_BUFFERS).map(|_| vec![0u8; CHUNK_BYTES]).collect();
+    let mut headers: Vec<WAVEHDR> = raw_bufs
+        .iter_mut()
+        .map(|buf| WAVEHDR {
+            lpData: windows::core::PSTR(buf.as_mut_ptr()),
+            dwBufferLength: CHUNK_BYTES as u32,
+            ..Default::default()
+        })
+        .collect();
+
+    unsafe {
+        for hdr in &mut headers {
+            let _ = waveInPrepareHeader(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+            let _ = waveInAddBuffer(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+        }
+        if waveInStart(hwi) != 0 {
+            let _ = waveInClose(hwi);
+            return Ok(None);
+        }
+    }
+
+    let mut speech_started = false;
+    let mut speech_started_at = Instant::now();
+    let mut speech_chunks = 0usize;
+    let mut last_voice = Instant::now();
+    let mut preroll: std::collections::VecDeque<Vec<u8>> =
+        std::collections::VecDeque::with_capacity(PREROLL_CHUNKS + 1);
+    let mut pcm: Vec<u8> = Vec::with_capacity(SAMPLE_RATE as usize * 2 * 3);
+    let mut next_idx = 0usize;
+
+    loop {
+        if cancel.load(Ordering::Relaxed) || !SPEAKING.load(Ordering::Relaxed) {
+            break;
+        }
+        let hdr = &mut headers[next_idx];
+        if (hdr.dwFlags & WHDR_DONE) == 0 {
+            std::thread::sleep(Duration::from_millis(15));
+            continue;
+        }
+        let recorded = (hdr.dwBytesRecorded as usize).min(CHUNK_BYTES);
+        let chunk = &raw_bufs[next_idx][..recorded];
+        let rms = compute_rms(chunk);
+
+        if rms >= BARGE_IN_RMS_THRESHOLD {
+            if !speech_started {
+                speech_started = true;
+                speech_started_at = Instant::now();
+                for prev in preroll.drain(..) {
+                    pcm.extend_from_slice(&prev);
+                }
+            }
+            speech_chunks += 1;
+            last_voice = Instant::now();
+        }
+        if speech_started {
+            pcm.extend_from_slice(chunk);
+        } else {
+            if preroll.len() >= PREROLL_CHUNKS {
+                preroll.pop_front();
+            }
+            preroll.push_back(chunk.to_vec());
+        }
+
+        hdr.dwFlags &= !WHDR_DONE;
+        hdr.dwBytesRecorded = 0;
+        unsafe {
+            let _ = waveInAddBuffer(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+        }
+        next_idx = (next_idx + 1) % NUM_BUFFERS;
+
+        if speech_started
+            && (last_voice.elapsed() >= Duration::from_millis(SILENCE_END_BARGE_MS)
+                || speech_started_at.elapsed() >= Duration::from_millis(2200))
+        {
+            break;
+        }
+    }
+
+    unsafe {
+        let _ = waveInStop(hwi);
+        let _ = waveInReset(hwi);
+        for hdr in &mut headers {
+            let _ = waveInUnprepareHeader(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+        }
+        let _ = waveInClose(hwi);
+    }
+
+    if !speech_started || speech_chunks < MIN_SPEECH_CHUNKS || pcm.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(encode_wav(&pcm)))
 }
 
 /// Records a single spoken utterance from the default Windows microphone using Win32 `waveIn*`.
@@ -1265,6 +1410,24 @@ pub fn is_stop_command(text: &str) -> bool {
             | "cancel"
             | "shush"
     ) {
+        return true;
+    }
+    let words: Vec<&str> = lower.split_whitespace().collect();
+    if words.len() <= 5
+        && words.iter().any(|w| {
+            matches!(
+                *w,
+                "parar"
+                    | "pare"
+                    | "silencio"
+                    | "quieto"
+                    | "chega"
+                    | "cancela"
+                    | "cancelar"
+                    | "stop"
+            )
+        })
+    {
         return true;
     }
     [
