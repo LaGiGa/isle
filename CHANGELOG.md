@@ -6,6 +6,13 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.13] - 2026-12-16
+
+### Windows
+
+#### Added
+- **Personal Context Memory (`.md` profile)**: added `user_memory` (inline Markdown) and `user_memory_file` (optional auto-synced local `.md` file path) in **Isle Studio → Nome & Voz** with a 1-click **📂 Importar .md** button. The assistant automatically injects your personal profile into every conversation (saved locally only, never committed) and refreshes the active session immediately when updated.
+
 ## [1.8.12] - 2026-12-15
 
 ### Windows

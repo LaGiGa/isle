@@ -2309,7 +2309,12 @@ impl App {
         );
         let language = next.language != self.settings.language;
         let links = next.calendar_links != self.settings.calendar_links;
+        let memory_changed = next.user_memory != self.settings.user_memory
+            || next.user_memory_file != self.settings.user_memory_file;
         let before = std::mem::replace(&mut self.settings, next);
+        if memory_changed {
+            self.assistant.drop_conversation(false);
+        }
         if language {
             // Every word laid out again, in the language picked now.
             crate::i18n::choose(&self.settings.language, &system_language());

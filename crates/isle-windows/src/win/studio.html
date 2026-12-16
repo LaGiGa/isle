@@ -301,6 +301,29 @@
         </div>
         <div id="tts-msg" class="msg muted"></div>
       </div>
+
+      <div class="card">
+        <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div>
+            <div style="font-weight:600">🧠 Memória de Contexto &amp; Perfil Pessoal (.md)</div>
+            <div style="font-size:12px;color:var(--muted)">Importe seu arquivo <code>.md</code> ou escreva quem você é, seus projetos e preferências. Fica salvo só no seu PC e o Jarvis usa em todas as conversas.</div>
+          </div>
+          <div class="flex">
+            <input type="file" id="f-memory-pick" accept=".md,.txt,text/markdown,text/plain" style="display:none" onchange="importMemoryMd(this)">
+            <button class="btn sm primary" onclick="document.getElementById('f-memory-pick').click()">📂 Importar .md</button>
+            <button class="btn sm" onclick="clearMemoryMd()">🗑️ Limpar</button>
+          </div>
+        </div>
+        <textarea id="f-user-memory" rows="7" style="width:100%;background:rgba(255,255,255,.04);color:var(--fg);border:1px solid var(--border);border-radius:10px;padding:10px;font-family:Consolas,monospace;font-size:12px;resize:vertical" placeholder="# Sobre mim&#10;- Nome, profissão, projetos atuais, estilo de comunicação preferido..." oninput="onMemoryInput()"></textarea>
+        <div class="flex" style="justify-content:space-between;margin-top:6px;font-size:11px;color:var(--muted)">
+          <span id="mem-count">0 / 12.000 caracteres</span>
+          <span id="mem-msg" class="ok"></span>
+        </div>
+        <div style="margin-top:10px">
+          <label class="lbl">Ou sincronizar automaticamente de um arquivo .md no PC (opcional)</label>
+          <input type="text" id="f-user-memory-file" placeholder="Ex: C:\Users\laerc\Documents\meu-perfil.md" oninput="saveSoon()">
+        </div>
+      </div>
     </section>
 
     <!-- 3. WHATSAPP & E-MAIL -->
@@ -592,6 +615,31 @@ function renderPreview() {
 
 function togglePass(id) { const el = document.getElementById(id); el.type = el.type === 'password' ? 'text' : 'password'; }
 function setBotName(n) { document.getElementById('f-bot-name').value = n; saveNow(); }
+function updateMemCount() {
+  const v = document.getElementById('f-user-memory').value || '';
+  document.getElementById('mem-count').textContent = v.length.toLocaleString('pt-BR') + ' / 12.000 caracteres';
+}
+function onMemoryInput() { updateMemCount(); saveSoon(); }
+function importMemoryMd(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = String(reader.result || '').slice(0, 12000);
+    document.getElementById('f-user-memory').value = text;
+    updateMemCount();
+    document.getElementById('mem-msg').textContent = '✅ ' + file.name + ' importado!';
+    saveNow();
+  };
+  reader.readAsText(file, 'UTF-8');
+  input.value = '';
+}
+function clearMemoryMd() {
+  document.getElementById('f-user-memory').value = '';
+  updateMemCount();
+  document.getElementById('mem-msg').textContent = '';
+  saveNow();
+}
 function setOffset(px) {
   document.getElementById('f-offset-x').value = px;
   document.getElementById('offset-val').textContent = (px > 0 ? '+' : '') + px + ' px';
@@ -634,6 +682,9 @@ function fillForm() {
   highlightPresetByUrl(cfg.voice_api_url);
 
   document.getElementById('f-user-name').value = cfg.user_name || '';
+  document.getElementById('f-user-memory').value = cfg.user_memory || '';
+  document.getElementById('f-user-memory-file').value = cfg.user_memory_file || '';
+  updateMemCount();
   document.getElementById('f-bot-name').value = cfg.assistant_name || 'Isle';
   document.getElementById('f-personality').value = cfg.assistant_personality || 'amigo';
   document.getElementById('f-city').value = cfg.weather_city || '';
@@ -691,6 +742,8 @@ function collectForm() {
   cfg.voice_stt_model = document.getElementById('f-stt-model').value.trim() || 'whisper-large-v3-turbo';
 
   cfg.user_name = document.getElementById('f-user-name').value.trim();
+  cfg.user_memory = document.getElementById('f-user-memory').value;
+  cfg.user_memory_file = document.getElementById('f-user-memory-file').value.trim();
   cfg.assistant_name = document.getElementById('f-bot-name').value.trim() || 'Isle';
   cfg.assistant_personality = document.getElementById('f-personality').value;
   cfg.weather_city = document.getElementById('f-city').value.trim();

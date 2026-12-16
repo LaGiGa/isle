@@ -306,7 +306,7 @@ impl Service {
     }
 
     /// Lets the AI go, and with `forget` deletes its copy of the conversation (isled's `drop_conversation`).
-    fn drop_conversation(&mut self, forget: bool) {
+    pub(super) fn drop_conversation(&mut self, forget: bool) {
         self.stop();
         if let Some(work) = &self.work {
             let _ = work.send(Work::Quit);
@@ -1119,6 +1119,7 @@ impl App {
             profile: ai::Profile {
                 assistant_name: self.settings.assistant_display_name().to_owned(),
                 user_name: self.settings.user_name.clone(),
+                user_memory: self.settings.resolved_user_memory(),
                 personality: self.settings.assistant_personality.clone(),
                 morning_routine: self.settings.morning_routine.clone(),
                 contacts: self.settings.contacts.clone(),

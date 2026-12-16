@@ -273,6 +273,10 @@ pub struct Settings {
     pub assistant_name: String,
     /// User's own name so the assistant greets and addresses them by name (e.g. "Laércio").
     pub user_name: String,
+    /// Personal context / profile memory (Markdown) imported or written by the user so the assistant knows who they are.
+    pub user_memory: String,
+    /// Optional path to a local `.md` file synced automatically into the assistant's context memory.
+    pub user_memory_file: String,
     /// Response tone: "amigo" (warm/friendly), "direto" (short/concise), "formal" (executive).
     pub assistant_personality: String,
     /// City for live weather queries (empty = auto-detect by IP).
@@ -427,6 +431,8 @@ impl Default for Settings {
             voice_api_model: "llama-3.3-70b-versatile".into(),
             assistant_name: "Isle".into(),
             user_name: String::new(),
+            user_memory: String::new(),
+            user_memory_file: String::new(),
             assistant_personality: "amigo".into(),
             weather_city: String::new(),
             morning_routine: ["calendar", "weather", "finance"]
@@ -486,6 +492,32 @@ impl Settings {
             || url.starts_with("http://127.0.0.1")
             || url.starts_with("http://[::1]");
         !url.is_empty() && (!key.is_empty() || is_local)
+    }
+
+    /// Returns the user's personal Markdown memory (combining inline `user_memory` and optional synced `user_memory_file`),
+    /// capped safely at 12,000 characters so prompts stay fast and within limits.
+    pub fn resolved_user_memory(&self) -> String {
+        const MAX_CHARS: usize = 12_000;
+        let mut parts = Vec::new();
+        let inline = self.user_memory.trim();
+        if !inline.is_empty() {
+            parts.push(inline.to_owned());
+        }
+        let path = self.user_memory_file.trim();
+        if !path.is_empty()
+            && let Ok(content) = std::fs::read_to_string(path)
+        {
+            let trimmed = content.trim();
+            if !trimmed.is_empty() {
+                parts.push(trimmed.to_owned());
+            }
+        }
+        let combined = parts.join("\n\n");
+        if combined.chars().count() > MAX_CHARS {
+            combined.chars().take(MAX_CHARS).collect()
+        } else {
+            combined
+        }
     }
 
     /// The assistant's display / wake name, falling back to "Isle" if blank.
