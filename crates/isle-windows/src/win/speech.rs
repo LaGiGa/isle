@@ -41,11 +41,11 @@ const CHUNK_BYTES: usize = CHUNK_SAMPLES * 2;
 /// Ring of 4 buffers for glitch-free `waveIn` recording.
 const NUM_BUFFERS: usize = 4;
 /// Energy threshold (RMS normalized 0.0..1.0) to detect speech vs background room noise.
-const SPEECH_RMS_THRESHOLD: f32 = 0.008;
-/// Silence after speech that ends an active voice command (1.2s — lets you pause naturally to breathe/think).
-const SILENCE_END_ACTIVE_MS: u64 = 1200;
-/// Silence after speech that ends a background wake-word utterance (900ms — captures full command in one breath).
-const SILENCE_END_WAKE_MS: u64 = 900;
+const SPEECH_RMS_THRESHOLD: f32 = 0.005;
+/// Silence after speech that ends an active voice command (1.6s — lets you pause naturally to breathe/think).
+const SILENCE_END_ACTIVE_MS: u64 = 1600;
+/// Silence after speech that ends a background wake-word utterance (1.1s — captures full command in one breath).
+const SILENCE_END_WAKE_MS: u64 = 1100;
 /// Maximum single utterance duration for active commands (s).
 const MAX_UTTERANCE_S: u64 = 25;
 /// Maximum capture window when listening in background for the wake word (s).

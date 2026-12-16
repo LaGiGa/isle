@@ -188,7 +188,8 @@ impl Engine for Api {
         }));
         self.trim_history();
 
-        let answer = answer::from_text(&content);
+        let mut answer = answer::from_text(&content);
+        normalize_actions(&mut answer.actions);
         if !answer.say.trim().is_empty() {
             out.draft(&answer.say);
         }
@@ -201,5 +202,93 @@ impl Engine for Api {
 
     fn model(&self) -> &str {
         &self.config.model
+    }
+}
+
+/// Normalizes common LLM action JSON shorthands into Isle's canonical `{"type": "<kind>", ...}` shape.
+/// For example, Gemini 3 Flash sometimes emits `{"open_url": "https://..."}` or `{"open_app": {"app": "Chrome"}}`
+/// or `{"action": "web_search", "query": "..."}` instead of `{"type": "open_url", "url": "..."}`.
+fn normalize_actions(actions: &mut [Value]) {
+    for action in actions.iter_mut() {
+        let Some(obj) = action.as_object_mut() else {
+            continue;
+        };
+        if obj
+            .get("type")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.is_empty())
+        {
+            continue;
+        }
+        // Case 1: {"action": "open_url", ...} / {"name": "..."} / {"tool": "..."}
+        for alias in ["action", "name", "tool", "kind"] {
+            if let Some(kind) = obj.get(alias).and_then(Value::as_str).map(str::to_owned)
+                && !kind.is_empty()
+            {
+                obj.insert("type".into(), Value::String(kind));
+                break;
+            }
+        }
+        if obj.contains_key("type") {
+            continue;
+        }
+        // Case 2: single-key shorthand {"open_url": "https://..."} or {"open_app": {"app": "Chrome"}}
+        if obj.len() == 1
+            && let Some((key, val)) = obj.iter().next().map(|(k, v)| (k.clone(), v.clone()))
+        {
+            let mut normalized = serde_json::Map::new();
+            normalized.insert("type".into(), Value::String(key.clone()));
+            match val {
+                Value::Object(inner) => {
+                    for (ik, iv) in inner {
+                        normalized.insert(ik, iv);
+                    }
+                }
+                other => {
+                    let field = match key.as_str() {
+                        "open_url" => "url",
+                        "open_app" | "close_app" => "app",
+                        "web_search" | "play_music" => "query",
+                        "check" | "terminal" | "run" | "media" | "focus" | "window" => "command",
+                        "add_task" | "add_event" | "remind" => "text",
+                        "open_folder" | "open_file" | "reveal_file" | "list_folder" => "path",
+                        "settings" => "panel",
+                        "find_apps" | "find_files" => "terms",
+                        "volume" | "brightness" => "level",
+                        "dark_mode" | "wifi" | "bluetooth" => "on",
+                        _ => "value",
+                    };
+                    normalized.insert(field.into(), other);
+                }
+            }
+            *action = Value::Object(normalized);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_shorthand_and_alias_actions() {
+        let mut actions = vec![
+            json!({"open_url": "https://drive.google.com"}),
+            json!({"open_app": {"app": "Google Chrome"}}),
+            json!({"action": "web_search", "query": "dolar hoje"}),
+            json!({"type": "volume", "level": 40}),
+        ];
+        normalize_actions(&mut actions);
+        assert_eq!(
+            actions[0],
+            json!({"type": "open_url", "url": "https://drive.google.com"})
+        );
+        assert_eq!(
+            actions[1],
+            json!({"type": "open_app", "app": "Google Chrome"})
+        );
+        assert_eq!(actions[2]["type"], json!("web_search"));
+        assert_eq!(actions[2]["query"], json!("dolar hoje"));
+        assert_eq!(actions[3], json!({"type": "volume", "level": 40}));
     }
 }

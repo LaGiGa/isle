@@ -6,6 +6,14 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.12] - 2026-12-15
+
+### Windows
+
+#### Fixed
+- **Action execution with Gemini 3 Flash & OpenAI-compatible models**: added automatic JSON action normalizer (`normalize_actions`) and explicit `{"type": "..."}` schema rules so shorthand outputs like `{"open_url": "https://drive.google.com"}` or `{"action": "open_app", ...}` always execute reliably instead of failing with "unknown action".
+- **Voice pause & conversation continuity**: increased active speech silence tolerance to 1.6s (1.1s for wake-word), lowered mic energy threshold to `0.005`, and instructed the assistant to keep `listen: true` during ongoing voice conversations so it never cuts you off mid-sentence or closes prematurely.
+
 ## [1.8.11] - 2026-12-15
 
 ### Windows
