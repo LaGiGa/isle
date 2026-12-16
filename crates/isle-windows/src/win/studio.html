@@ -266,13 +266,26 @@
         </div>
         <div class="row">
           <div>
-            <div style="font-weight:600">Responder falando em voz alta (TTS Windows)</div>
-            <div style="font-size:12px;color:var(--muted)">Fala as respostas com a voz em português do Windows 11.</div>
+            <div style="font-weight:600">Responder falando em voz alta (Voz Neural Jarvis)</div>
+            <div style="font-size:12px;color:var(--muted)">Usa voz masculina grave neural do Gemini (ou voz nativa do Windows offline).</div>
           </div>
           <div class="flex">
+            <select id="f-tts-voice" onchange="saveNow()" style="width:auto;padding:5px 9px;font-size:12px">
+              <option value="Charon">🎙️ Jarvis Grave (Charon)</option>
+              <option value="Fenrir">🎙️ Masculina Profunda (Fenrir)</option>
+              <option value="Orus">🎙️ Executiva Firme (Orus)</option>
+              <option value="windows">🪟 Voz Nativa Windows</option>
+            </select>
             <button class="btn sm" onclick="testTts()">🔊 Testar voz</button>
             <input type="checkbox" id="f-tts" onchange="saveNow()">
           </div>
+        </div>
+        <div class="row">
+          <div>
+            <div style="font-weight:600">🎙️ Barra Compacta de Voz (estilo Gemini Live)</div>
+            <div style="font-size:12px;color:var(--muted)">Mostra só uma barrinha elegante com ondas sonoras no topo, sem caixa de chat de texto.</div>
+          </div>
+          <input type="checkbox" id="f-compact-bar" onchange="saveNow()">
         </div>
         <div class="row">
           <div>
@@ -426,6 +439,31 @@
       </div>
 
       <div class="card">
+        <div style="font-weight:600;margin-bottom:4px">↔️ Posição da Ilha no topo (desviar das abas do navegador)</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Deslize a ilha para a esquerda, centro ou direita — muda ao vivo na tela.</div>
+        <div class="flex" style="margin-bottom:10px">
+          <button class="chip" onclick="setOffset(-380)">⬅️ Esquerda</button>
+          <button class="chip" onclick="setOffset(0)">⏺️ Centro</button>
+          <button class="chip" onclick="setOffset(380)">➡️ Direita</button>
+          <span id="offset-val" style="font-size:12px;color:var(--muted);margin-left:8px">0 px</span>
+        </div>
+        <input type="range" id="f-offset-x" min="-600" max="600" step="20" value="0" style="width:100%" oninput="onOffsetSlide(this.value)">
+      </div>
+
+      <div class="card">
+        <div style="font-weight:600;margin-bottom:4px">🧩 Blocos visíveis na Tela Inicial</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Escolha exatamente o que aparece quando você abre a ilha:</div>
+        <div class="grid2">
+          <label class="flex"><input type="checkbox" id="hw-meeting" onchange="saveNow()"> 📅 Próxima Reunião (Google Agenda)</label>
+          <label class="flex"><input type="checkbox" id="hw-reminders" onchange="saveNow()"> 🔔 Lembretes</label>
+          <label class="flex"><input type="checkbox" id="hw-notifs" onchange="saveNow()"> 💬 Notificações do Windows</label>
+          <label class="flex"><input type="checkbox" id="hw-weather" onchange="saveNow()"> ☀️ Clima ao vivo</label>
+          <label class="flex"><input type="checkbox" id="hw-finance" onchange="saveNow()"> 💵 Dólar & BTC ao vivo</label>
+          <label class="flex"><input type="checkbox" id="hw-media" onchange="saveNow()"> 🎬 Mídia / YouTube / Música</label>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="grid2">
           <div>
             <label class="lbl">Idioma da Interface</label>
@@ -469,7 +507,7 @@
 const TOKEN = new URLSearchParams(location.search).get('token') || '';
 const PRESETS = {
   groq:       { url:'https://api.groq.com/openai/v1', models:['llama-3.3-70b-versatile','llama-3.1-8b-instant','qwen-qwq-32b'], tip:'Chave gratuita em console.groq.com → API Keys (também libera Whisper grátis!).' },
-  gemini:     { url:'https://generativelanguage.googleapis.com/v1beta/openai', models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash'], tip:'Chave gratuita em aistudio.google.com/apikey com sua conta Google.' },
+  gemini:     { url:'https://generativelanguage.googleapis.com/v1beta/openai', models:['gemini-3-flash-preview','gemini-3.5-flash','gemini-2.5-flash','gemini-2.5-pro'], tip:'Chave gratuita em aistudio.google.com/apikey com sua conta Google.' },
   grok:       { url:'https://api.x.ai/v1', models:['grok-3-mini','grok-3'], tip:'Chave da xAI em console.x.ai → API Keys.' },
   openai:     { url:'https://api.openai.com/v1', models:['gpt-4.1-mini','gpt-4o-mini','gpt-4o'], tip:'Chave da OpenAI em platform.openai.com/api-keys.' },
   openrouter: { url:'https://openrouter.ai/api/v1', models:['meta-llama/llama-3.3-70b-instruct:free','google/gemini-2.0-flash-exp:free','deepseek/deepseek-chat'], tip:'Chave gratuita em openrouter.ai/keys.' },
@@ -554,6 +592,16 @@ function renderPreview() {
 
 function togglePass(id) { const el = document.getElementById(id); el.type = el.type === 'password' ? 'text' : 'password'; }
 function setBotName(n) { document.getElementById('f-bot-name').value = n; saveNow(); }
+function setOffset(px) {
+  document.getElementById('f-offset-x').value = px;
+  document.getElementById('offset-val').textContent = (px > 0 ? '+' : '') + px + ' px';
+  saveNow();
+}
+function onOffsetSlide(val) {
+  const px = parseInt(val || '0', 10) || 0;
+  document.getElementById('offset-val').textContent = (px > 0 ? '+' : '') + px + ' px';
+  saveSoon();
+}
 
 function pickPreset(id) {
   const p = PRESETS[id];
@@ -591,6 +639,17 @@ function fillForm() {
   document.getElementById('f-city').value = cfg.weather_city || '';
   document.getElementById('f-wake').checked = !!cfg.voice_wake_word;
   document.getElementById('f-tts').checked = cfg.voice_tts !== false;
+  document.getElementById('f-tts-voice').value = cfg.voice_tts_voice || 'Charon';
+  document.getElementById('f-compact-bar').checked = cfg.voice_compact_bar !== false;
+  const ox = Number(cfg.island_offset_x || 0);
+  document.getElementById('f-offset-x').value = ox;
+  document.getElementById('offset-val').textContent = (ox > 0 ? '+' : '') + ox + ' px';
+  document.getElementById('hw-meeting').checked = cfg.home_show_meeting !== false;
+  document.getElementById('hw-reminders').checked = cfg.home_show_reminders !== false;
+  document.getElementById('hw-notifs').checked = !!cfg.home_show_notifications;
+  document.getElementById('hw-weather').checked = cfg.home_show_weather !== false;
+  document.getElementById('hw-finance').checked = cfg.home_show_finance !== false;
+  document.getElementById('hw-media').checked = cfg.home_show_media !== false;
 
   const mr = cfg.morning_routine || ['calendar','weather','finance'];
   document.getElementById('mr-cal').checked = mr.includes('calendar');
@@ -637,6 +696,15 @@ function collectForm() {
   cfg.weather_city = document.getElementById('f-city').value.trim();
   cfg.voice_wake_word = document.getElementById('f-wake').checked;
   cfg.voice_tts = document.getElementById('f-tts').checked;
+  cfg.voice_tts_voice = document.getElementById('f-tts-voice').value || 'Charon';
+  cfg.voice_compact_bar = document.getElementById('f-compact-bar').checked;
+  cfg.island_offset_x = parseInt(document.getElementById('f-offset-x').value || '0', 10) || 0;
+  cfg.home_show_meeting = document.getElementById('hw-meeting').checked;
+  cfg.home_show_reminders = document.getElementById('hw-reminders').checked;
+  cfg.home_show_notifications = document.getElementById('hw-notifs').checked;
+  cfg.home_show_weather = document.getElementById('hw-weather').checked;
+  cfg.home_show_finance = document.getElementById('hw-finance').checked;
+  cfg.home_show_media = document.getElementById('hw-media').checked;
 
   const mr = [];
   if (document.getElementById('mr-cal').checked) mr.push('calendar');

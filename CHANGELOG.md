@@ -6,6 +6,17 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.11] - 2026-12-15
+
+### Windows
+
+#### Added
+- **Ultra-clean Home screen redesign**: personalized greeting with clickable Jarvis orb, customizable widgets (Next Meeting from Google Calendar, Reminders, Notifications, live Weather, live USD/BTC quotes with instant refresh, and smart Media label for YouTube/Browser/Spotify) — all toggleable live inside **Isle Studio**.
+- **Compact Voice Pill mode (Gemini Live style)**: voice conversations stay in a sleek glowing pill (`Jarvis está ouvindo… / Pode falar seu comando` + pulsing waveform) without opening text chat walls or transcripts.
+- **Native Gemini Audio STT + Neural Jarvis Voice TTS**: built-in deep male neural voices (`Charon`, `Fenrir`, `Orus`) via Gemini TTS with fast `gemini-3.8-flash-lite-tts` / `gemini-2.5-flash-preview-tts`, low-latency `reasoning_effort: "none"` chat, continuous zero-gap wake-word microphone with phonetic fuzzy matching, natural pause tolerance (1.2s), and automatic island closing on natural farewells.
+- **Horizontal island positioning**: slide the island left, center, or right (`island_offset_x`) live from **Isle Studio** to stay clear of browser tabs.
+- **Smarter automation**: direct YouTube search & video opening, multi-action chaining, Claude Desktop / Claude Code CLI prompts, and Gemini 3 Flash presets (`gemini-3-flash-preview`, `gemini-3.5-flash`).
+
 ## [1.8.10] - 2026-12-15
 
 ### Windows

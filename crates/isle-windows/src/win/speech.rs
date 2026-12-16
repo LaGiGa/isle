@@ -41,15 +41,19 @@ const CHUNK_BYTES: usize = CHUNK_SAMPLES * 2;
 /// Ring of 4 buffers for glitch-free `waveIn` recording.
 const NUM_BUFFERS: usize = 4;
 /// Energy threshold (RMS normalized 0.0..1.0) to detect speech vs background room noise.
-const SPEECH_RMS_THRESHOLD: f32 = 0.018;
-/// How long silence after speech ends an utterance (ms).
-const SILENCE_END_MS: u64 = 1200;
-/// Maximum single utterance duration (s).
-const MAX_UTTERANCE_S: u64 = 15;
-/// Pre-roll chunks kept before speech starts so the first syllable is never clipped (300 ms).
-const PREROLL_CHUNKS: usize = 3;
-/// Minimum active speech chunks required to send audio to STT (300 ms).
-const MIN_SPEECH_CHUNKS: usize = 3;
+const SPEECH_RMS_THRESHOLD: f32 = 0.008;
+/// Silence after speech that ends an active voice command (1.2s — lets you pause naturally to breathe/think).
+const SILENCE_END_ACTIVE_MS: u64 = 1200;
+/// Silence after speech that ends a background wake-word utterance (900ms — captures full command in one breath).
+const SILENCE_END_WAKE_MS: u64 = 900;
+/// Maximum single utterance duration for active commands (s).
+const MAX_UTTERANCE_S: u64 = 25;
+/// Maximum capture window when listening in background for the wake word (s).
+const MAX_WAKE_UTTERANCE_S: u64 = 8;
+/// Pre-roll chunks kept before speech starts so the first syllable is never clipped (400 ms).
+const PREROLL_CHUNKS: usize = 4;
+/// Minimum active speech chunks required to send audio to STT (200 ms).
+const MIN_SPEECH_CHUNKS: usize = 2;
 
 /// Global flag set while TTS is speaking so the wake-word listener pauses and never hears itself.
 static SPEAKING: AtomicBool = AtomicBool::new(false);
@@ -79,6 +83,7 @@ pub struct Config {
     pub wake_enabled: bool,
     pub assistant_name: String,
     pub tts_enabled: bool,
+    pub tts_voice: String,
     pub language: String,
     pub api_url: String,
     pub api_key: String,
@@ -92,6 +97,11 @@ impl Config {
             wake_enabled: s.voice_assistant && s.voice_wake_word && s.api_ready(),
             assistant_name: s.assistant_display_name().to_owned(),
             tts_enabled: s.voice_tts,
+            tts_voice: if s.voice_tts_voice.trim().is_empty() {
+                "Charon".into()
+            } else {
+                s.voice_tts_voice.trim().to_owned()
+            },
             language: s.voice_language.trim().to_owned(),
             api_url: s.voice_api_url.trim().to_owned(),
             api_key: s.voice_api_key.trim().to_owned(),
@@ -104,9 +114,14 @@ impl Config {
         }
     }
 
+    pub fn is_gemini(&self) -> bool {
+        self.api_url.contains("generativelanguage.googleapis.com")
+    }
+
     pub fn resolved_stt_url(&self) -> String {
-        if !self.stt_url.is_empty() {
-            return self.stt_url.clone();
+        let custom = self.stt_url.trim();
+        if custom.starts_with("http://") || custom.starts_with("https://") {
+            return custom.to_owned();
         }
         let base = self.api_url.trim_end_matches('/');
         if base.ends_with("/audio/transcriptions") {
@@ -304,13 +319,35 @@ fn mic_worker(
         if config.wake_enabled {
             // Pause wake listening while TTS is speaking so it doesn't trigger on itself.
             if SPEAKING.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(200));
+                std::thread::sleep(Duration::from_millis(120));
                 continue;
             }
             cancel.store(false, Ordering::Relaxed);
-            // Wait up to 1.5s for speech onset; if silent, loop to re-check commands/config.
-            match record_utterance(&cancel, Duration::from_millis(1500), false) {
-                Ok(Some(wav)) => {
+            // Keep microphone open in longer 6s windows so we almost never have waveIn reopen gaps
+            // that clip "E aí, Jarvis", while still checking for Cmd::ListenOnce/Update promptly.
+            match record_utterance_wake(&rx, &mut config, &cancel) {
+                WakePoll::Quit => return,
+                WakePoll::ListenOnce => {
+                    cancel.store(false, Ordering::Relaxed);
+                    push_event(hwnd_raw, &events, Event::ListeningStarted);
+                    match record_utterance(&cancel, Duration::from_secs(6), true) {
+                        Ok(Some(wav)) => match transcribe_wav(&config, &wav) {
+                            Ok(text) => {
+                                let cleaned = text.trim().to_owned();
+                                if cleaned.is_empty() {
+                                    push_event(hwnd_raw, &events, Event::ListeningStopped);
+                                } else {
+                                    push_event(hwnd_raw, &events, Event::Command(cleaned));
+                                }
+                            }
+                            Err(err) => push_event(hwnd_raw, &events, Event::Error(err)),
+                        },
+                        Ok(None) => push_event(hwnd_raw, &events, Event::ListeningStopped),
+                        Err(err) => push_event(hwnd_raw, &events, Event::Error(err)),
+                    }
+                    MIC_LEVEL.store(0, Ordering::Relaxed);
+                }
+                WakePoll::Speech(wav) => {
                     if SPEAKING.load(Ordering::Relaxed) || cancel.load(Ordering::Relaxed) {
                         continue;
                     }
@@ -318,7 +355,7 @@ fn mic_worker(
                         && let Some(after_wake) = match_wake_word(&text, &config.assistant_name)
                     {
                         if after_wake.is_empty() {
-                            // User said just the wake word (e.g. "Jarvis") -> open listening and capture command!
+                            // User said just the wake word (e.g. "E aí, Jarvis") -> open listening and capture command!
                             push_event(hwnd_raw, &events, Event::WakeTriggered);
                             push_event(hwnd_raw, &events, Event::ListeningStarted);
                             match record_utterance(&cancel, Duration::from_secs(6), true) {
@@ -338,14 +375,13 @@ fn mic_worker(
                             }
                             MIC_LEVEL.store(0, Ordering::Relaxed);
                         } else {
-                            // User said wake word + full command in one breath (e.g. "Jarvis, abre o WhatsApp")!
+                            // User said wake word + full command in one breath (e.g. "E aí Jarvis, boa noite")!
                             push_event(hwnd_raw, &events, Event::Command(after_wake));
                         }
                     }
                 }
-                Ok(None) => {}
-                Err(_) => {
-                    // Microphone temporarily unavailable; back off briefly.
+                WakePoll::Idle => {}
+                WakePoll::MicError => {
                     std::thread::sleep(Duration::from_secs(2));
                 }
             }
@@ -378,6 +414,159 @@ fn mic_worker(
             }
         }
     }
+}
+
+enum WakePoll {
+    Speech(Vec<u8>),
+    ListenOnce,
+    Quit,
+    Idle,
+    MicError,
+}
+
+/// Keeps the Windows microphone open continuously without 1.5s close/reopen gaps,
+/// polling `rx` every 15ms so explicit commands (`ListenOnce`, `Update`, `Quit`) react immediately.
+fn record_utterance_wake(rx: &Receiver<Cmd>, config: &mut Config, cancel: &AtomicBool) -> WakePoll {
+    let format = WAVEFORMATEX {
+        wFormatTag: WAVE_FORMAT_PCM as u16,
+        nChannels: CHANNELS,
+        nSamplesPerSec: SAMPLE_RATE,
+        nAvgBytesPerSec: SAMPLE_RATE * u32::from(CHANNELS) * u32::from(BITS_PER_SAMPLE / 8),
+        nBlockAlign: CHANNELS * (BITS_PER_SAMPLE / 8),
+        wBitsPerSample: BITS_PER_SAMPLE,
+        cbSize: 0,
+    };
+
+    let mut hwi = HWAVEIN::default();
+    let open_res = unsafe {
+        waveInOpen(
+            Some(&mut hwi),
+            WAVE_MAPPER,
+            &format,
+            None,
+            None,
+            windows::Win32::Media::Audio::CALLBACK_NULL,
+        )
+    };
+    if open_res != 0 {
+        return WakePoll::MicError;
+    }
+
+    let mut raw_bufs: Vec<Vec<u8>> = (0..NUM_BUFFERS).map(|_| vec![0u8; CHUNK_BYTES]).collect();
+    let mut headers: Vec<WAVEHDR> = raw_bufs
+        .iter_mut()
+        .map(|buf| WAVEHDR {
+            lpData: windows::core::PSTR(buf.as_mut_ptr()),
+            dwBufferLength: CHUNK_BYTES as u32,
+            ..Default::default()
+        })
+        .collect();
+
+    unsafe {
+        for hdr in &mut headers {
+            let _ = waveInPrepareHeader(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+            let _ = waveInAddBuffer(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+        }
+        if waveInStart(hwi) != 0 {
+            let _ = waveInClose(hwi);
+            return WakePoll::MicError;
+        }
+    }
+
+    let mut speech_started = false;
+    let mut speech_started_at = Instant::now();
+    let mut speech_chunks = 0usize;
+    let mut last_voice = Instant::now();
+    let mut preroll: std::collections::VecDeque<Vec<u8>> =
+        std::collections::VecDeque::with_capacity(PREROLL_CHUNKS + 1);
+    let mut pcm: Vec<u8> = Vec::with_capacity(SAMPLE_RATE as usize * 2 * 4);
+    let mut next_idx = 0usize;
+    let mut outcome = WakePoll::Idle;
+
+    loop {
+        if cancel.load(Ordering::Relaxed) || SPEAKING.load(Ordering::Relaxed) {
+            break;
+        }
+        match rx.try_recv() {
+            Ok(Cmd::Update(new_cfg)) => {
+                *config = new_cfg;
+                if !config.wake_enabled {
+                    break;
+                }
+            }
+            Ok(Cmd::ListenOnce) => {
+                outcome = WakePoll::ListenOnce;
+                break;
+            }
+            Ok(Cmd::Quit) => {
+                outcome = WakePoll::Quit;
+                break;
+            }
+            Ok(Cmd::CancelListen) => {
+                cancel.store(false, Ordering::Relaxed);
+            }
+            Ok(_) | Err(_) => {}
+        }
+
+        let hdr = &mut headers[next_idx];
+        if (hdr.dwFlags & WHDR_DONE) == 0 {
+            std::thread::sleep(Duration::from_millis(15));
+            continue;
+        }
+
+        let recorded = (hdr.dwBytesRecorded as usize).min(CHUNK_BYTES);
+        let chunk = &raw_bufs[next_idx][..recorded];
+        let rms = compute_rms(chunk);
+
+        if rms >= SPEECH_RMS_THRESHOLD {
+            if !speech_started {
+                speech_started = true;
+                speech_started_at = Instant::now();
+                for prev in preroll.drain(..) {
+                    pcm.extend_from_slice(&prev);
+                }
+            }
+            speech_chunks += 1;
+            last_voice = Instant::now();
+        }
+
+        if speech_started {
+            pcm.extend_from_slice(chunk);
+        } else {
+            if preroll.len() >= PREROLL_CHUNKS {
+                preroll.pop_front();
+            }
+            preroll.push_back(chunk.to_vec());
+        }
+
+        hdr.dwFlags &= !WHDR_DONE;
+        hdr.dwBytesRecorded = 0;
+        unsafe {
+            let _ = waveInAddBuffer(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+        }
+        next_idx = (next_idx + 1) % NUM_BUFFERS;
+
+        if speech_started
+            && (last_voice.elapsed() >= Duration::from_millis(SILENCE_END_WAKE_MS)
+                || speech_started_at.elapsed() >= Duration::from_secs(MAX_WAKE_UTTERANCE_S))
+        {
+            if speech_chunks >= MIN_SPEECH_CHUNKS && !pcm.is_empty() {
+                outcome = WakePoll::Speech(encode_wav(&pcm));
+            }
+            break;
+        }
+    }
+
+    unsafe {
+        let _ = waveInStop(hwi);
+        let _ = waveInReset(hwi);
+        for hdr in &mut headers {
+            let _ = waveInUnprepareHeader(hwi, hdr, std::mem::size_of::<WAVEHDR>() as u32);
+        }
+        let _ = waveInClose(hwi);
+    }
+
+    outcome
 }
 
 /// Records a single spoken utterance from the default Windows microphone using Win32 `waveIn*`.
@@ -494,7 +683,7 @@ fn record_utterance(
         next_idx = (next_idx + 1) % NUM_BUFFERS;
 
         if speech_started {
-            if last_voice.elapsed() >= Duration::from_millis(SILENCE_END_MS)
+            if last_voice.elapsed() >= Duration::from_millis(SILENCE_END_ACTIVE_MS)
                 || started_at.elapsed() >= Duration::from_secs(MAX_UTTERANCE_S)
             {
                 break;
@@ -533,10 +722,10 @@ fn compute_rms(pcm_16le: &[u8]) -> f32 {
     (sum_sq / count as f64).sqrt() as f32
 }
 
-/// Wraps raw 16 kHz 16-bit mono PCM bytes in a standard RIFF WAVE header.
-fn encode_wav(pcm: &[u8]) -> Vec<u8> {
+/// Wraps raw 16-bit mono PCM bytes at `sample_rate` Hz in a standard RIFF WAVE header.
+fn encode_wav_rate(pcm: &[u8], sample_rate: u32) -> Vec<u8> {
     let data_len = pcm.len() as u32;
-    let byte_rate = SAMPLE_RATE * u32::from(CHANNELS) * u32::from(BITS_PER_SAMPLE / 8);
+    let byte_rate = sample_rate * u32::from(CHANNELS) * u32::from(BITS_PER_SAMPLE / 8);
     let block_align = CHANNELS * (BITS_PER_SAMPLE / 8);
     let mut wav = Vec::with_capacity(44 + pcm.len());
     wav.extend_from_slice(b"RIFF");
@@ -546,7 +735,7 @@ fn encode_wav(pcm: &[u8]) -> Vec<u8> {
     wav.extend_from_slice(&16u32.to_le_bytes());
     wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
     wav.extend_from_slice(&CHANNELS.to_le_bytes());
-    wav.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
+    wav.extend_from_slice(&sample_rate.to_le_bytes());
     wav.extend_from_slice(&byte_rate.to_le_bytes());
     wav.extend_from_slice(&block_align.to_le_bytes());
     wav.extend_from_slice(&BITS_PER_SAMPLE.to_le_bytes());
@@ -556,8 +745,18 @@ fn encode_wav(pcm: &[u8]) -> Vec<u8> {
     wav
 }
 
-/// Sends a WAV buffer to a Whisper-compatible `/audio/transcriptions` endpoint using `multipart/form-data`.
+fn encode_wav(pcm: &[u8]) -> Vec<u8> {
+    encode_wav_rate(pcm, SAMPLE_RATE)
+}
+
+/// Transcribes a WAV buffer using either Google Gemini native audio (when Gemini is configured
+/// without a separate Whisper URL) or a Whisper-compatible `/audio/transcriptions` endpoint.
 fn transcribe_wav(config: &Config, wav: &[u8]) -> Result<String, String> {
+    let has_custom_stt =
+        config.stt_url.starts_with("http://") || config.stt_url.starts_with("https://");
+    if config.is_gemini() && !has_custom_stt {
+        return transcribe_gemini(config, wav);
+    }
     let url = config.resolved_stt_url();
     if url.is_empty() {
         return Err("STT URL is not configured.".into());
@@ -663,13 +862,14 @@ pub fn match_wake_word(transcript: &str, assistant_name: &str) -> Option<String>
         return None;
     }
 
-    // Look for the wake name near the beginning of the utterance (within the first 3 words, e.g. "Ei Jarvis, ...").
-    let search_limit = words.len().saturating_sub(wake_parts.len()).min(3);
+    // Look for the wake name near the beginning of the utterance (within the first 5 words, e.g. "E aí, Jarvis, ..."),
+    // allowing small phonetic transcription slips (Levenshtein distance <= 1 for short names, <= 2 for >= 5 chars).
+    let search_limit = words.len().saturating_sub(wake_parts.len()).min(5);
     for i in 0..=search_limit {
         let matched = wake_parts
             .iter()
             .enumerate()
-            .all(|(j, part)| words[i + j].2 == *part);
+            .all(|(j, part)| fuzzy_word_match(&words[i + j].2, part));
         if matched {
             let end_byte = words[i + wake_parts.len() - 1].1;
             let remainder = trimmed[end_byte..]
@@ -680,6 +880,39 @@ pub fn match_wake_word(transcript: &str, assistant_name: &str) -> Option<String>
         }
     }
     None
+}
+
+fn fuzzy_word_match(heard: &str, expected: &str) -> bool {
+    if heard == expected {
+        return true;
+    }
+    let exp_len = expected.chars().count();
+    let heard_len = heard.chars().count();
+    if exp_len < 4 || heard_len < 3 {
+        return false;
+    }
+    let max_dist = if exp_len >= 5 { 2 } else { 1 };
+    if exp_len.abs_diff(heard_len) > max_dist {
+        return false;
+    }
+    edit_distance(heard, expected) <= max_dist
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut dp: Vec<usize> = (0..=b.len()).collect();
+    for (i, &ca) in a.iter().enumerate() {
+        let mut prev = dp[0];
+        dp[0] = i + 1;
+        for (j, &cb) in b.iter().enumerate() {
+            let temp = dp[j + 1];
+            let cost = usize::from(ca != cb);
+            dp[j + 1] = (dp[j + 1] + 1).min(dp[j] + 1).min(prev + cost);
+            prev = temp;
+        }
+    }
+    dp[b.len()]
 }
 
 fn normalize_word(s: &str) -> String {
@@ -720,7 +953,13 @@ fn tts_worker(
             Cmd::Update(new_cfg) => config = new_cfg,
             Cmd::Speak(text) => {
                 SPEAKING.store(true, Ordering::Relaxed);
-                let _ = synthesize_and_play(&text, &config.language);
+                let played_neural = config.is_gemini()
+                    && !config.api_key.is_empty()
+                    && !config.tts_voice.eq_ignore_ascii_case("windows")
+                    && synthesize_gemini_tts(&config.api_key, &config.tts_voice, &text).is_ok();
+                if !played_neural {
+                    let _ = synthesize_and_play(&text, &config.language);
+                }
                 SPEAKING.store(false, Ordering::Relaxed);
                 push_event(hwnd_raw, &events, Event::TtsFinished);
             }
@@ -787,6 +1026,215 @@ fn synthesize_and_play(text: &str, language: &str) -> Result<(), ()> {
     }
     let _ = wav_bytes.as_ptr() as *const c_void;
     Ok(())
+}
+
+/// Transcribes WAV audio natively using Google Gemini 2.5 Flash (multimodal audio input, no Whisper needed).
+fn transcribe_gemini(config: &Config, wav: &[u8]) -> Result<String, String> {
+    if config.api_key.is_empty() {
+        return Err("Gemini API key is missing.".into());
+    }
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={}",
+        config.api_key
+    );
+    let payload = serde_json::json!({
+        "contents": [{
+            "parts": [
+                { "text": "Transcreva exatamente o áudio em português do Brasil. Retorne só o texto falado, sem aspas. Se só ruído/silêncio, retorne vazio." },
+                { "inline_data": { "mime_type": "audio/wav", "data": b64_encode(wav) } }
+            ]
+        }],
+        "generationConfig": {
+            "temperature": 0.0,
+            "maxOutputTokens": 128,
+            "thinkingConfig": { "thinkingBudget": 0 }
+        }
+    });
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(20)))
+        .http_status_as_error(false)
+        .build()
+        .new_agent();
+    let mut resp = agent
+        .post(&url)
+        .header("Content-Type", "application/json")
+        .send_json(&payload)
+        .map_err(|e| format!("Gemini STT failed: {e}"))?;
+    let status = resp.status().as_u16();
+    let body = resp
+        .body_mut()
+        .read_to_string()
+        .map_err(|e| format!("Gemini STT read failed: {e}"))?;
+    if !(200..300).contains(&status) {
+        return Err(format!(
+            "Gemini STT HTTP {status}: {}",
+            body.chars().take(180).collect::<String>()
+        ));
+    }
+    let json: serde_json::Value =
+        serde_json::from_str(&body).map_err(|e| format!("Gemini STT invalid JSON: {e}"))?;
+    let text = json["candidates"][0]["content"]["parts"][0]["text"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    Ok(text)
+}
+
+/// Synthesizes natural deep male speech ("Jarvis" style) using Google Gemini Neural TTS.
+/// Tries `gemini-3.8-flash-lite-tts` first for lowest latency, falling back to `gemini-2.5-flash-preview-tts`.
+/// Returns 24 kHz 16-bit PCM, wraps in WAV, and plays directly via Win32 `PlaySoundW`.
+fn synthesize_gemini_tts(api_key: &str, voice: &str, text: &str) -> Result<(), ()> {
+    let voice_name = match voice {
+        "Charon" | "Fenrir" | "Orus" | "Puck" | "Kore" | "Aoede" => voice,
+        _ => "Charon",
+    };
+    let payload = serde_json::json!({
+        "contents": [{ "parts": [{ "text": text }] }],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {
+                "voiceConfig": {
+                    "prebuiltVoiceConfig": { "voiceName": voice_name }
+                }
+            }
+        }
+    });
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(18)))
+        .http_status_as_error(false)
+        .build()
+        .new_agent();
+
+    let mut body_opt = None;
+    for model in ["gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"] {
+        let url = format!(
+            "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        );
+        if let Ok(mut resp) = agent
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .send_json(&payload)
+            && (200..300).contains(&resp.status().as_u16())
+            && let Ok(body) = resp.body_mut().read_to_string()
+        {
+            body_opt = Some(body);
+            break;
+        }
+    }
+    let body = body_opt.ok_or(())?;
+    let json: serde_json::Value = serde_json::from_str(&body).map_err(|_| ())?;
+    let b64 = json["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
+        .as_str()
+        .ok_or(())?;
+    let pcm = b64_decode(b64).ok_or(())?;
+    if pcm.is_empty() {
+        return Err(());
+    }
+    let wav = if pcm.starts_with(b"RIFF") {
+        pcm
+    } else {
+        // Gemini TTS returns raw 24 kHz 16-bit signed mono PCM.
+        encode_wav_rate(&pcm, 24_000)
+    };
+    unsafe {
+        let _ = PlaySoundW(
+            PCWSTR(wav.as_ptr() as *const u16),
+            None,
+            SND_MEMORY | SND_SYNC | SND_NODEFAULT,
+        );
+    }
+    let _ = wav.as_ptr() as *const c_void;
+    Ok(())
+}
+
+fn b64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = if chunk.len() > 1 {
+            u32::from(chunk[1])
+        } else {
+            0
+        };
+        let b2 = if chunk.len() > 2 {
+            u32::from(chunk[2])
+        } else {
+            0
+        };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn b64_decode(input: &str) -> Option<Vec<u8>> {
+    fn val(b: u8) -> Option<u32> {
+        match b {
+            b'A'..=b'Z' => Some(u32::from(b - b'A')),
+            b'a'..=b'z' => Some(u32::from(b - b'a' + 26)),
+            b'0'..=b'9' => Some(u32::from(b - b'0' + 52)),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    let bytes: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if !bytes.len().is_multiple_of(4) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
+    for chunk in bytes.as_chunks::<4>().0 {
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        out.push(((a << 2) | (b >> 4)) as u8);
+        if chunk[2] != b'=' {
+            let c = val(chunk[2])?;
+            out.push((((b & 0x0F) << 4) | (c >> 2)) as u8);
+            if chunk[3] != b'=' {
+                let d = val(chunk[3])?;
+                out.push((((c & 0x03) << 6) | d) as u8);
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Returns true when the user signals the conversation is over (e.g. "por enquanto é só isso", "valeu Jarvis").
+pub fn is_farewell(text: &str) -> bool {
+    let lower = normalize_word(text);
+    [
+        "por enquanto e so",
+        "e so isso",
+        "so isso",
+        "pode fechar",
+        "tchau",
+        "ate mais",
+        "encerra",
+        "encerrar",
+        "para de ouvir",
+        "obrigado",
+        "obrigada",
+        "valeu",
+        "beleza e isso",
+        "era so isso",
+        "thats all",
+        "goodbye",
+    ]
+    .iter()
+    .any(|kw| lower.contains(kw))
 }
 
 /// Strips light Markdown formatting (`**`, `` ` ``, bullet markers) so spoken answers sound natural.

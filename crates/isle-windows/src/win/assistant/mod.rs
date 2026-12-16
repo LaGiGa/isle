@@ -194,6 +194,8 @@ pub struct Service {
     waiting: Option<String>,
     /// Start listening again once TTS finishes speaking (when the assistant asked a question back).
     listen_after_tts: bool,
+    /// Close the assistant island back to rest once TTS finishes (when the user said goodbye).
+    close_after_tts: bool,
     /// Listening to what is said (the talk shortcut), until it is heard.
     listening: Option<Arc<speech::Listening>>,
     /// Whether the talk shortcut is registered.
@@ -238,6 +240,7 @@ impl Service {
             asked: String::new(),
             waiting: None,
             listen_after_tts: false,
+            close_after_tts: false,
             listening: None,
             talk_shortcut: false,
         }
@@ -775,7 +778,13 @@ impl App {
     pub(super) fn assistant_ask(&mut self, ask: Ask) {
         let ideas = crate::voice::IDEAS;
         match ask {
-            Ask::Open => self.assistant_open(),
+            Ask::Open => {
+                if self.settings.voice_compact_bar && self.settings.api_ready() {
+                    self.assistant_talk();
+                } else {
+                    self.assistant_open();
+                }
+            }
             Ask::Type | Ask::Field => {
                 self.speech.cancel_listen();
                 self.speech.stop_speaking();
@@ -1481,6 +1490,29 @@ impl App {
                     if !self.assistant_usable() {
                         continue;
                     }
+                    if super::speech::is_farewell(&text) {
+                        let user = self.settings.user_name.trim();
+                        let bye = if user.is_empty() {
+                            "Beleza! Qualquer coisa é só chamar.".to_owned()
+                        } else {
+                            format!("Beleza, {user}! Qualquer coisa é só chamar.")
+                        };
+                        self.assistant.listen_after_tts = false;
+                        self.assistant.close_after_tts = true;
+                        if self.island.state == State::Voice {
+                            let report = Report {
+                                phase: Phase::Reply,
+                                heard: text,
+                                reply: bye.clone(),
+                                turn: self.assistant.handled,
+                                ..Report::default()
+                            };
+                            self.island.voice.set_report(report);
+                            self.refit();
+                        }
+                        self.speech.speak(&bye);
+                        continue;
+                    }
                     if self.island.state != State::Voice {
                         self.assistant_open();
                     }
@@ -1501,7 +1533,11 @@ impl App {
                     }
                 }
                 super::speech::Event::TtsFinished => {
-                    if std::mem::take(&mut self.assistant.listen_after_tts)
+                    if std::mem::take(&mut self.assistant.close_after_tts) {
+                        if self.island.state == State::Voice {
+                            self.assistant_close();
+                        }
+                    } else if std::mem::take(&mut self.assistant.listen_after_tts)
                         && self.assistant_usable()
                     {
                         self.speech.listen_once();

@@ -117,6 +117,7 @@ pub fn most_rows(room: f64, page: f64) -> usize {
 /// The cards' widths across `room` (whole pixels, `gap` between them; `cards` their least and preferred, in the
 /// same pixels) (homeRules.js's `placeCards`): each grown towards its preferred first, in even shares, then what
 /// is left shared out, so the row reaches both sides exactly.
+#[allow(dead_code)]
 pub fn place(cards: &[[f64; 2]], room: f64, gap: f64) -> Vec<f64> {
     let mut sizes: Vec<f64> = cards.iter().map(|[least, _]| least.round()).collect();
     let natural = sizes.iter().sum::<f64>() + gap * cards.len().saturating_sub(1) as f64;

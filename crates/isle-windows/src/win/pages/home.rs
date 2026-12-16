@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-//! Home: a card for each page turned on, in one row in the tabs' order (crate::home has the rules). A card says
-//! its page's name under its icon, shows the little that page is about now, and opens the page when clicked; its
-//! buttons (play, the timer's start, a reminder's ring) act in place. Every card reads what its page already holds:
-//! nothing is read or kept for Home of its own, and nothing moves on it but a song's seekbar and the timer.
+//! Home: ultra-clean personalized assistant hub matching the approved mockup.
+#![allow(dead_code)]
 
 use std::cell::Cell;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use super::apps::AppsPage;
 use super::calendar::CalendarPage;
@@ -17,8 +17,7 @@ use super::reminders::{self, RemindersPage};
 use super::timer::TimerPage;
 use super::usage::UsagePage;
 use super::{Action, Cx, HOVER, Kind, Rect};
-use crate::home::{CALENDAR, CARD, GAP, MUSIC, PADDING, RADIUS};
-use crate::layout::PAGE_HEIGHT;
+use crate::home::{CALENDAR, CARD, MUSIC, PADDING, RADIUS};
 use crate::media;
 use crate::win::media::Command;
 use crate::win::paint::{self, Text};
@@ -67,11 +66,176 @@ pub struct Sources<'a> {
 }
 
 /// Home's own state: where the Music card's seekbar was last drawn (what a tick of the song changes), and the
-/// glass's tint (Settings), which makes its cards a step lighter on a dark glass.
+/// glass's tint (Settings), plus user profile for the ultra-clean greeting and live weather/quotes strip.
 #[derive(Default)]
 pub struct HomePage {
     strip: Cell<Option<Rect>>,
     pub tint: u8,
+    pub user_name: String,
+    pub assistant_name: String,
+    pub weather_city: String,
+    pub hwnd: isize,
+    pub show_meeting: bool,
+    pub show_reminders: bool,
+    pub show_notifications: bool,
+    pub show_weather: bool,
+    pub show_finance: bool,
+    pub show_media: bool,
+}
+
+impl HomePage {
+    pub fn apply_settings(&mut self, s: &crate::settings::Settings) {
+        self.user_name = s.user_name.clone();
+        self.assistant_name = s.assistant_display_name().to_owned();
+        self.weather_city = s.weather_city.clone();
+        self.show_meeting = s.home_show_meeting;
+        self.show_reminders = s.home_show_reminders;
+        self.show_notifications = s.home_show_notifications;
+        self.show_weather = s.home_show_weather;
+        self.show_finance = s.home_show_finance;
+        self.show_media = s.home_show_media;
+    }
+}
+
+#[derive(Default)]
+struct LiveCache {
+    weather: String,
+    finance: String,
+    last_fetch: Option<Instant>,
+    fetching: bool,
+    city: String,
+}
+
+static LIVE: OnceLock<Mutex<LiveCache>> = OnceLock::new();
+
+fn live_snapshot(city: &str, hwnd: isize) -> (String, String) {
+    let lock = LIVE.get_or_init(|| Mutex::new(LiveCache::default()));
+    let mut guard = match lock.lock() {
+        Ok(g) => g,
+        Err(e) => e.into_inner(),
+    };
+    let stale = guard
+        .last_fetch
+        .is_none_or(|t| t.elapsed() >= Duration::from_secs(600))
+        || guard.city != city;
+    if stale && !guard.fetching {
+        guard.fetching = true;
+        guard.city = city.to_owned();
+        let city_owned = city.to_owned();
+        let _ = std::thread::Builder::new()
+            .name("isle-home-live".into())
+            .spawn(move || {
+                let weather = fetch_compact_weather(&city_owned);
+                let finance = fetch_compact_finance();
+                if let Some(lock) = LIVE.get()
+                    && let Ok(mut g) = lock.lock()
+                {
+                    if let Some(w) = weather {
+                        g.weather = w;
+                    }
+                    if let Some(f) = finance {
+                        g.finance = f;
+                    }
+                    g.last_fetch = Some(Instant::now());
+                    g.fetching = false;
+                }
+                if hwnd != 0 {
+                    unsafe {
+                        let _ = windows::Win32::Graphics::Gdi::InvalidateRect(
+                            Some(windows::Win32::Foundation::HWND(hwnd as *mut _)),
+                            None,
+                            false,
+                        );
+                    }
+                }
+            });
+    }
+    let w = if guard.weather.is_empty() {
+        "Carregando…".to_owned()
+    } else {
+        guard.weather.clone()
+    };
+    let f = if guard.finance.is_empty() {
+        "Carregando…".to_owned()
+    } else {
+        guard.finance.clone()
+    };
+    (w, f)
+}
+
+fn fetch_compact_weather(city: &str) -> Option<String> {
+    let path = if city.trim().is_empty() {
+        String::new()
+    } else {
+        crate::win::assistant::web_search::url_encode(city.trim())
+    };
+    let url = format!("https://wttr.in/{path}?format=j1&lang=pt");
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(8)))
+        .http_status_as_error(false)
+        .build()
+        .new_agent();
+    let mut resp = agent
+        .get(&url)
+        .header("User-Agent", "curl/8.5.0")
+        .call()
+        .ok()?;
+    if !(200..300).contains(&resp.status().as_u16()) {
+        return None;
+    }
+    let body = resp.body_mut().read_to_string().ok()?;
+    let json: serde_json::Value = serde_json::from_str(&body).ok()?;
+    let cur = &json["current_condition"][0];
+    let temp = cur["temp_C"].as_str()?;
+    let desc = cur["lang_pt"][0]["value"]
+        .as_str()
+        .or_else(|| cur["weatherDesc"][0]["value"].as_str())
+        .unwrap_or("");
+    if desc.is_empty() {
+        Some(format!("{temp}°C"))
+    } else {
+        Some(format!("{temp}°C · {desc}"))
+    }
+}
+
+fn fetch_compact_finance() -> Option<String> {
+    let url = "https://economia.awesomeapi.com.br/json/last/USD-BRL,BTC-BRL";
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(8)))
+        .http_status_as_error(false)
+        .build()
+        .new_agent();
+    let mut resp = agent.get(url).call().ok()?;
+    if !(200..300).contains(&resp.status().as_u16()) {
+        return None;
+    }
+    let body = resp.body_mut().read_to_string().ok()?;
+    let json: serde_json::Value = serde_json::from_str(&body).ok()?;
+    let usd: f64 = json["USDBRL"]["bid"].as_str()?.parse().ok()?;
+    let btc: f64 = json["BTCBRL"]["bid"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.0);
+    if btc > 1000.0 {
+        Some(format!("R$ {:.2} · BTC {:.0}k", usd, btc / 1000.0))
+    } else {
+        Some(format!("R$ {:.2}", usd))
+    }
+}
+
+fn greeting(user_name: &str) -> String {
+    let st = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    let salutation = match st.wHour {
+        5..=11 => "Bom dia",
+        12..=17 => "Boa tarde",
+        _ => "Boa noite",
+    };
+    let name = user_name.trim();
+    if name.is_empty() {
+        salutation.to_owned()
+    } else {
+        format!("{salutation}, {name}")
+    }
 }
 
 /// A card's least and preferred widths, in CSS pixels (homeRules.js's `cardWidths`).
@@ -89,53 +253,312 @@ impl HomePage {
         self.strip.get()
     }
 
-    /// Its cards, in rows as `crate::home::rows` lays them out (`layout`: the cards, the island's width, how many in
-    /// each row), each row filling the page edge to edge, the rows GAP apart.
+    /// Ultra-clean Home layout matching the approved mockup:
+    /// - Minimal greeting bar with clickable Jarvis orb (no technical model jargon, no text input box)
+    /// - 2 main cards: Next Meeting (Google Calendar) + Active Reminders
+    /// - 3 compact bottom live cards: Weather + USD/BTC + Music
     pub fn draw(
         &self,
         cx: &Cx,
         area: Rect,
-        layout: &(Vec<Kind>, f64, Vec<usize>),
+        _layout: &(Vec<Kind>, f64, Vec<usize>),
         sources: &Sources,
     ) {
-        let (cards, _, counts) = layout;
         self.strip.set(None);
-        // None picked, or none of the picked pages on: where to pick some, quietly, on one line.
-        if cards.is_empty() {
-            if let Some(line) = cx.fitted(
-                "Pick cards for Home in Settings \u{2192} Pages \u{2192} Home",
-                Style::SmallQuiet,
-                area.w,
-            ) {
-                let (middle_x, middle_y) = area.middle();
-                let _ = line.draw(
+        let dark = self.dark(cx);
+        let gap = cx.px(8.0).round();
+        let pad = cx.px(10.0).round();
+        let rad = cx.px(12.0);
+        let x0 = area.x.round();
+        let y0 = area.y.round();
+        let w = area.w.round();
+        let h = area.h.round();
+
+        // 1) Top minimal greeting header (32 px): Jarvis Voice Orb + "Boa noite, Laércio"
+        let header_h = cx.px(32.0).round();
+        let orb_d = cx.px(26.0).round();
+        let orb = Rect::new(x0, y0 + ((header_h - orb_d) / 2.0).round(), orb_d, orb_d);
+        let orb_hover = cx.hover(orb, HOVER);
+        let orb_color = D2D1_COLOR_F {
+            r: 0.49 + 0.08 * orb_hover as f32,
+            g: 0.42 + 0.12 * orb_hover as f32,
+            b: 0.96,
+            a: 1.0,
+        };
+        cx.pill(orb, orb_d / 2.0, orb_color);
+        // Minimalist eyes on the orb
+        let eye_w = cx.px(3.0);
+        let eye_h = cx.px(5.0);
+        let eye_y = orb.y + orb.h * 0.40;
+        let eye_col = D2D1_COLOR_F {
+            r: 0.04,
+            g: 0.05,
+            b: 0.08,
+            a: 1.0,
+        };
+        cx.pill(
+            Rect::new(orb.x + orb.w * 0.30, eye_y, eye_w, eye_h),
+            eye_w / 2.0,
+            eye_col,
+        );
+        cx.pill(
+            Rect::new(orb.x + orb.w * 0.58, eye_y, eye_w, eye_h),
+            eye_w / 2.0,
+            eye_col,
+        );
+        cx.target(orb, Action::Assistant(super::super::voice::Ask::Face));
+
+        let greet = greeting(&self.user_name);
+        let greet_x = orb.right() + cx.px(10.0);
+        if let Some(line) = cx.fitted(&greet, Style::Title, (w - (greet_x - x0)).max(40.0)) {
+            let _ = line.draw(
+                cx.context,
+                greet_x.round(),
+                (y0 + (header_h - line.height) / 2.0).round(),
+                cx.white(1.0),
+            );
+        }
+
+        // 2) Customizable main cards (Meeting / Reminders / Notifications) + bottom live strip (Weather / Finance / Media)
+        let mut main_cards: Vec<&str> = Vec::new();
+        if self.show_meeting {
+            main_cards.push("meeting");
+        }
+        if self.show_reminders {
+            main_cards.push("reminders");
+        }
+        if self.show_notifications {
+            main_cards.push("notifications");
+        }
+        let mut strip_cards: Vec<&str> = Vec::new();
+        if self.show_weather {
+            strip_cards.push("weather");
+        }
+        if self.show_finance {
+            strip_cards.push("finance");
+        }
+        if self.show_media {
+            strip_cards.push("media");
+        }
+
+        let body_y = y0 + header_h + gap;
+        let body_h = (h - header_h - gap).max(0.0);
+        let strip_h = if strip_cards.is_empty() {
+            0.0
+        } else if main_cards.is_empty() {
+            body_h.min(cx.px(64.0).round())
+        } else {
+            cx.px(46.0).round().min((body_h * 0.36).round())
+        };
+        let main_h = if main_cards.is_empty() {
+            0.0
+        } else if strip_cards.is_empty() {
+            body_h
+        } else {
+            (body_h - strip_h - gap).max(0.0)
+        };
+
+        if !main_cards.is_empty() && main_h > 0.0 {
+            let n = main_cards.len();
+            let col_w = ((w - gap * (n - 1) as f64) / n as f64).floor();
+            for (idx, which) in main_cards.iter().enumerate() {
+                let cx0 = x0 + idx as f64 * (col_w + gap);
+                let cw = if idx + 1 == n { w - (cx0 - x0) } else { col_w };
+                let card = Rect::new(cx0, body_y, cw, main_h);
+                let lit = cx.hover(card, HOVER);
+                background(cx, card, rad, lit, dark);
+                match *which {
+                    "meeting" => {
+                        cx.target(card, Action::Tab(Kind::Calendar));
+                        self.draw_next_meeting(cx, card, pad, sources);
+                    }
+                    "reminders" => {
+                        cx.target(card, Action::Tab(Kind::Reminders));
+                        let inner = Rect::new(
+                            card.x + pad,
+                            card.y + pad,
+                            card.w - 2.0 * pad,
+                            card.h - 2.0 * pad,
+                        );
+                        let amber = D2D1_COLOR_F {
+                            r: 0.99,
+                            g: 0.78,
+                            b: 0.32,
+                            a: 1.0,
+                        };
+                        if let Some(cap) = cx.fitted("Lembretes", Style::SmallQuiet, inner.w) {
+                            let _ = cap.draw(cx.context, inner.x.round(), inner.y.round(), amber);
+                        }
+                        let rem_body = Rect::new(
+                            inner.x,
+                            inner.y + cx.px(20.0),
+                            inner.w,
+                            (inner.h - cx.px(20.0)).max(0.0),
+                        );
+                        reminders(cx, rem_body, sources.reminders);
+                    }
+                    "notifications" => {
+                        cx.target(card, Action::Tab(Kind::Notifications));
+                        let inner = Rect::new(
+                            card.x + pad,
+                            card.y + pad,
+                            card.w - 2.0 * pad,
+                            card.h - 2.0 * pad,
+                        );
+                        let pink = D2D1_COLOR_F {
+                            r: 0.96,
+                            g: 0.45,
+                            b: 0.71,
+                            a: 1.0,
+                        };
+                        if let Some(cap) = cx.fitted("Notificações", Style::SmallQuiet, inner.w) {
+                            let _ = cap.draw(cx.context, inner.x.round(), inner.y.round(), pink);
+                        }
+                        let notif_body = Rect::new(
+                            inner.x,
+                            inner.y + cx.px(20.0),
+                            inner.w,
+                            (inner.h - cx.px(20.0)).max(0.0),
+                        );
+                        notifications(cx, notif_body, sources.notifications);
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        // 3) Bottom customizable live strip: Weather | USD & BTC | Smart Media
+        if !strip_cards.is_empty() && strip_h > 0.0 {
+            let strip_y = if main_cards.is_empty() {
+                body_y
+            } else {
+                body_y + main_h + gap
+            };
+            let n = strip_cards.len();
+            let col_w = ((w - gap * (n - 1) as f64) / n as f64).floor();
+            let (weather_txt, finance_txt) = if self.show_weather || self.show_finance {
+                live_snapshot(&self.weather_city, self.hwnd)
+            } else {
+                (String::new(), String::new())
+            };
+            for (idx, which) in strip_cards.iter().enumerate() {
+                let cx0 = x0 + idx as f64 * (col_w + gap);
+                let cw = if idx + 1 == n { w - (cx0 - x0) } else { col_w };
+                let card = Rect::new(cx0, strip_y, cw, strip_h);
+                background(cx, card, cx.px(10.0), cx.hover(card, HOVER), dark);
+                match *which {
+                    "weather" => draw_mini_stat(cx, card, pad, "Clima", &weather_txt),
+                    "finance" => draw_mini_stat(cx, card, pad, "Dólar & BTC", &finance_txt),
+                    "media" => {
+                        let (label, track_title) = match &sources.music.playing {
+                            Some(p) if !p.song.title.is_empty() => {
+                                (smart_media_label(&p.song.app), p.song.title.as_str())
+                            }
+                            _ => ("Mídia", "Nada tocando"),
+                        };
+                        draw_mini_stat(cx, card, pad, label, track_title);
+                        if sources.music.playing.is_some() {
+                            cx.target(card, Action::Media(Command::PlayPause));
+                        } else {
+                            cx.target(card, Action::Tab(Kind::Music));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn draw_next_meeting(&self, cx: &Cx, card: Rect, pad: f64, sources: &Sources) {
+        let inner = Rect::new(
+            card.x + pad,
+            card.y + pad,
+            card.w - 2.0 * pad,
+            card.h - 2.0 * pad,
+        );
+        let blue = D2D1_COLOR_F {
+            r: 0.45,
+            g: 0.72,
+            b: 1.0,
+            a: 1.0,
+        };
+        if let Some(cap) = cx.fitted("Próxima reunião", Style::SmallQuiet, inner.w) {
+            let _ = cap.draw(cx.context, inner.x.round(), inner.y.round(), blue);
+        }
+
+        // Find the earliest upcoming non-cancelled appointment from Google / Windows calendars.
+        let now_wall = crate::win::calendar::now_wall();
+        let next_sys = sources
+            .calendar
+            .system
+            .iter()
+            .filter(|ev| !ev.cancelled && ev.end > now_wall)
+            .min_by_key(|ev| ev.start);
+
+        if let Some(ev) = next_sys {
+            let (day, h, m, _, _) = crate::calendar::civil(ev.start);
+            let when = format!("{:02}/{:02} · {:02}:{:02}", day.day, day.month, h, m);
+            if let Some(t_line) = cx.fitted(&when, Style::SmallQuiet, inner.w * 0.5) {
+                let _ = t_line.draw(
                     cx.context,
-                    (middle_x - line.width / 2.0).round(),
-                    (middle_y - line.height / 2.0).round(),
+                    (inner.right() - t_line.width).round(),
+                    inner.y.round(),
                     quiet(cx),
                 );
             }
-            return;
-        }
-        let gap = cx.px(GAP).round();
-        let height = cx.px(PAGE_HEIGHT).round();
-        let mut y = area.y.round();
-        let mut first = 0;
-        for &count in counts {
-            let row = &cards[first..first + count];
-            first += count;
-            let sizes: Vec<[f64; 2]> = row
-                .iter()
-                .map(|&kind| widths(kind).map(|w| cx.px(w)))
-                .collect();
-            let mut x = area.x.round();
-            let widths = crate::home::place(&sizes, area.right().round() - x, gap);
-            for (&kind, &w) in row.iter().zip(&widths) {
-                let card = Rect::new(x, y, w, height);
-                self.card(cx, kind, card, sources);
-                x += w + gap;
+            if let Some(title) = cx.fitted(&ev.title, Style::Title, inner.w) {
+                let _ = title.draw(
+                    cx.context,
+                    inner.x.round(),
+                    (inner.y + cx.px(24.0)).round(),
+                    cx.white(1.0),
+                );
             }
-            y += height + gap;
+            if let Some(link) = &ev.link {
+                let btn_w = cx.px(64.0).round();
+                let btn_h = cx.px(22.0).round();
+                let btn = Rect::new(
+                    inner.x,
+                    (inner.bottom() - btn_h).max(inner.y + cx.px(48.0)),
+                    btn_w,
+                    btn_h,
+                );
+                cx.pill(
+                    btn,
+                    cx.px(7.0),
+                    D2D1_COLOR_F {
+                        r: 0.23,
+                        g: 0.51,
+                        b: 0.96,
+                        a: 1.0,
+                    },
+                );
+                if let Some(lbl) = cx.fitted("Entrar", Style::SmallQuiet, btn_w) {
+                    let _ = lbl.draw(
+                        cx.context,
+                        (btn.x + (btn.w - lbl.width) / 2.0).round(),
+                        (btn.y + (btn.h - lbl.height) / 2.0).round(),
+                        D2D1_COLOR_F {
+                            r: 1.0,
+                            g: 1.0,
+                            b: 1.0,
+                            a: 1.0,
+                        },
+                    );
+                }
+                cx.target(
+                    btn,
+                    Action::Calendar(super::calendar::Ask::Join(link.clone())),
+                );
+            }
+        } else if let Some(none) = cx.fitted("Nenhuma reunião próxima", Style::SmallQuiet, inner.w)
+        {
+            let _ = none.draw(
+                cx.context,
+                inner.x.round(),
+                (inner.y + cx.px(28.0)).round(),
+                quiet(cx),
+            );
         }
     }
 
@@ -919,5 +1342,41 @@ fn timer(cx: &Cx, inner: Rect, page: &TimerPage, now_ms: i64) {
                 quiet(cx),
             );
         }
+    }
+}
+
+/// Compact 2-line stat card used on the ultra-clean bottom live strip (Weather, USD/BTC, Media).
+fn draw_mini_stat(cx: &Cx, card: Rect, pad: f64, label: &str, value: &str) {
+    let x = (card.x + pad).round();
+    let max_w = (card.w - 2.0 * pad).max(20.0);
+    let top_y = (card.y + cx.px(6.0)).round();
+    if let Some(lbl) = cx.fitted(label, Style::Tiny, max_w) {
+        let _ = lbl.draw(cx.context, x, top_y, quiet(cx));
+    }
+    let val_y = (card.y + cx.px(22.0)).round();
+    if let Some(val) = cx.fitted(value, Style::Small, max_w) {
+        let _ = val.draw(cx.context, x, val_y, cx.white(1.0));
+    }
+}
+
+/// Picks a smart PT-BR label for the active media source (YouTube/Video for browsers, Spotify/Music for audio apps).
+fn smart_media_label(app: &str) -> &'static str {
+    let low = app.to_lowercase();
+    if low.contains("youtube") {
+        "YouTube"
+    } else if low.contains("chrome")
+        || low.contains("edge")
+        || low.contains("firefox")
+        || low.contains("brave")
+        || low.contains("opera")
+        || low.contains("vivaldi")
+    {
+        "Vídeo · Navegador"
+    } else if low.contains("spotify") {
+        "Spotify"
+    } else if low.contains("vlc") || low.contains("mpv") || low.contains("media player") {
+        "Vídeo"
+    } else {
+        "Música"
     }
 }

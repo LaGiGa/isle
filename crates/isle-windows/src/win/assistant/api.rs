@@ -83,6 +83,14 @@ impl Api {
             "messages": self.messages,
             "temperature": 0.4,
         });
+        // Disable slow thinking tokens on Gemini 2.5 Flash so voice replies stay fast (~400-700ms).
+        if self
+            .config
+            .base_url
+            .contains("generativelanguage.googleapis.com")
+        {
+            body["reasoning_effort"] = json!("none");
+        }
         if force_json {
             body["response_format"] = json!({ "type": "json_object" });
         }

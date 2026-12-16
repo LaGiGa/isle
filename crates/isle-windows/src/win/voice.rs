@@ -221,6 +221,9 @@ pub struct VoiceView {
     pub pointer_on: bool,
     /// A 12-hour clock, for the conversation's times.
     pub twelve: bool,
+    /// Ultra-clean compact voice bar (Gemini Live style: glowing orb + waveform, no chat transcript box).
+    pub compact_bar: bool,
+    pub assistant_name: String,
     fonts: RefCell<Vec<((u64, u32), Format)>>,
     /// The first message new since the conversation was last shown, and since when they rise in; when the
     /// conversation opened; when the answer last changed (its words fade in); and whether send is lit, and since when.
@@ -269,6 +272,8 @@ impl VoiceView {
             pointer_at: -POINTER_REST_S,
             pointer_on: false,
             twelve: false,
+            compact_bar: settings.voice_compact_bar,
+            assistant_name: settings.assistant_display_name().to_owned(),
             fonts: RefCell::default(),
             rise: None,
             chat_at: None,
@@ -298,7 +303,14 @@ impl VoiceView {
         self.bot.set_shape(&settings.bot_shape);
         self.face.set_look(&settings.bot_shape, palette);
         self.shortcut = settings.voice_shortcut.clone();
+        self.compact_bar = settings.voice_compact_bar;
+        self.assistant_name = settings.assistant_display_name().to_owned();
         self.changed();
+    }
+
+    /// True when showing the ultra-clean compact voice pill (matching the user's mockup) instead of the text chat box.
+    pub fn is_compact(&self) -> bool {
+        self.compact_bar && !matches!(self.phase, Phase::Typing | Phase::Error)
     }
 
     /// The glow's three colours.
@@ -437,6 +449,9 @@ impl VoiceView {
     }
 
     pub fn open_chat(&mut self) {
+        if self.compact_bar {
+            return;
+        }
         if !self.chat_open && !self.history.is_empty() {
             self.chat_open = true;
             self.chat_at = Some(Instant::now());
@@ -543,14 +558,20 @@ impl VoiceView {
         }
     }
 
-    /// The width it wants, in CSS pixels: narrow while it only listens (`preferredWidth`).
+    /// The width it wants, in CSS pixels: compact pill in voice-live mode, or narrow while it only listens.
     pub fn width(&self) -> f64 {
+        if self.is_compact() {
+            return 340.0;
+        }
         let short = self.phase == Phase::Listening && !self.chat_open && !self.undo;
         if short { LISTENING_WIDTH } else { ANSWER_WIDTH }
     }
 
     /// The height it wants below the island's top inset, in CSS pixels (`fit`).
     pub fn height(&self, graphics: &Graphics, scale: f64, glass: bool) -> f64 {
+        if self.is_compact() {
+            return 64.0;
+        }
         let laid = self.lay_out(graphics, scale, glass);
         (laid.row + laid.chat) / scale
     }
@@ -943,8 +964,146 @@ impl VoiceView {
         );
     }
 
+    /// Draws the ultra-clean compact voice pill matching the user's approved design:
+    /// animated Jarvis orb on the left + 2 crisp status lines in the center + 4 pulsing sound bars on the right.
+    /// Never shows chat transcripts or text boxes.
+    fn draw_compact_bar(&self, cx: &Cx, outline: &Outline, inset: f64) {
+        let scale = cx.scale;
+        let px = |v: f64| v * scale;
+        let left = outline.left;
+        let right = outline.right;
+        let top = inset;
+        let height = (outline.bottom - top).max(px(54.0));
+        let mid_y = top + height / 2.0;
+
+        // 1) Animated Jarvis face orb on the left (38 x 38 px)
+        let face_sz = px(38.0);
+        let face = Rect::new(left + px(14.0), mid_y - face_sz / 2.0, face_sz, face_sz);
+        super::bot::draw(cx, face, &self.bot);
+        cx.target(face, Action::Assistant(Ask::Close));
+
+        // 2) Right side: 4 pulsing audio bars (or subtle close button when hovering right corner)
+        let bar_w = px(3.5).max(2.5);
+        let bar_gap = px(4.0);
+        let bars_total_w = 4.0 * bar_w + 3.0 * bar_gap;
+        let wave_x = right - px(18.0) - bars_total_w;
+        let wave_area = Rect::new(
+            wave_x - px(6.0),
+            mid_y - px(16.0),
+            bars_total_w + px(12.0),
+            px(32.0),
+        );
+        let t = self.start.map_or(0.0, |s| s.elapsed().as_secs_f64());
+        let amp = if self.phase == Phase::Listening {
+            (0.35 + self.mic * 1.4).clamp(0.35, 1.0)
+        } else if self.phase.working() || self.phase == Phase::Acting {
+            0.60
+        } else if self.phase == Phase::Reply {
+            0.85
+        } else {
+            0.30
+        };
+        let glow_rgb = self.bot.palette().glow[0];
+        let accent = D2D1_COLOR_F {
+            r: glow_rgb[0] as f32,
+            g: glow_rgb[1] as f32,
+            b: glow_rgb[2] as f32,
+            a: (0.95 * cx.alpha) as f32,
+        };
+        if self.pointer_on && cx.hovered(wave_area) {
+            let btn_sz = px(26.0);
+            let btn = Rect::new(
+                wave_area.middle().0 - btn_sz / 2.0,
+                mid_y - btn_sz / 2.0,
+                btn_sz,
+                btn_sz,
+            );
+            cx.pill(btn, btn_sz / 2.0, cx.white(0.16));
+            let icon_sz = px(10.0);
+            let (bmx, bmy) = btn.middle();
+            let (icon_name, ask) = if self.phase.working() {
+                ("isle-stop-symbolic", Ask::Stop)
+            } else {
+                ("isle-close-symbolic", Ask::Close)
+            };
+            cx.icon(
+                icon_name,
+                bmx - icon_sz / 2.0,
+                bmy - icon_sz / 2.0,
+                icon_sz,
+                1.0,
+            );
+            cx.target(btn, Action::Assistant(ask));
+        } else {
+            let heights_base = [0.55_f64, 1.0, 0.72, 0.42];
+            for (i, base) in heights_base.iter().enumerate() {
+                let wave = (t * 6.5 + i as f64 * 1.1).sin() * 0.35 + 0.65;
+                let h = px(5.0 + 17.0 * amp * base * wave);
+                let bx = wave_x + i as f64 * (bar_w + bar_gap);
+                cx.pill(
+                    Rect::new(bx, mid_y - h / 2.0, bar_w, h),
+                    bar_w / 2.0,
+                    accent,
+                );
+            }
+            cx.target(
+                wave_area,
+                Action::Assistant(if self.phase.working() {
+                    Ask::Stop
+                } else {
+                    Ask::Close
+                }),
+            );
+        }
+
+        // 3) Center: 2 crisp lines (colored title + clean white subtitle, zero transcript!)
+        let text_x = face.right() + px(14.0);
+        let max_w = (wave_x - px(12.0) - text_x).max(px(60.0));
+        let (title, subtitle) = if self.phase == Phase::Listening {
+            (
+                format!("{} está ouvindo…", self.assistant_name),
+                "Pode falar seu comando".to_owned(),
+            )
+        } else if self.phase == Phase::Acting {
+            let act = if !self.report.activity.trim().is_empty() {
+                self.report.activity.trim().to_owned()
+            } else {
+                "Executando sua ação…".to_owned()
+            };
+            (format!("{} executando…", self.assistant_name), act)
+        } else if self.phase.working() {
+            (
+                format!("{} pensando…", self.assistant_name),
+                "Só um instante…".to_owned(),
+            )
+        } else if self.phase == Phase::Reply {
+            (
+                format!("{} falando…", self.assistant_name),
+                "Conversa por voz ativa".to_owned(),
+            )
+        } else {
+            (
+                format!("{} pronto", self.assistant_name),
+                "Pode falar seu comando".to_owned(),
+            )
+        };
+
+        let top_line_y = (mid_y - px(16.0)).round();
+        if let Some(l1) = cx.fitted(&title, super::text::Style::Small, max_w) {
+            let _ = l1.draw(cx.context, text_x.round(), top_line_y, accent);
+        }
+        let sub_line_y = (mid_y + px(1.0)).round();
+        if let Some(l2) = cx.fitted(&subtitle, super::text::Style::Title, max_w) {
+            let _ = l2.draw(cx.context, text_x.round(), sub_line_y, cx.white(0.98));
+        }
+    }
+
     /// Draws the view in the island's `body` (its outline's box below its top inset).
     pub fn draw(&self, cx: &Cx, outline: &Outline, inset: f64) {
+        if self.is_compact() {
+            self.draw_compact_bar(cx, outline, inset);
+            return;
+        }
         let scale = cx.scale;
         let px = |v: f64| v * scale;
         let laid = self.lay_out(cx.graphics, scale, cx.glass);

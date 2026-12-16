@@ -456,6 +456,8 @@ pub struct Island {
     pub display: RECT,
     /// How far below the display's top it hangs, in pixels: under what other apps keep there (`hang`).
     below: i32,
+    /// Horizontal offset from display center in CSS px (from Settings `island_offset_x`).
+    offset_x: i32,
     /// When it was last drawn, for the frame log.
     last_drawn: Option<Instant>,
     /// The box the pointer is given while the shape springs (`clip`), while one is set.
@@ -635,6 +637,7 @@ impl Island {
             monitor: None,
             display: RECT::default(),
             below: 0,
+            offset_x: 0,
             last_drawn: None,
             region_box: None,
             shape_points: Vec::new(),
@@ -695,7 +698,10 @@ impl Island {
             .then(|| home_cards(settings));
         let (w, h) = layout::window(settings, (width / scale, height / scale), home.as_deref());
         let room = layout::pixels((w, h), scale, (width, height));
-        let x = rect.left + ((rect.right - rect.left) - room.0) / 2;
+        self.offset_x = settings.island_offset_x.clamp(-900, 900);
+        let offset_px = (f64::from(self.offset_x) * scale).round() as i32;
+        let x = (rect.left + ((rect.right - rect.left) - room.0) / 2 + offset_px)
+            .clamp(rect.left, (rect.right - room.0).max(rect.left));
         unsafe {
             let _ = SetWindowPos(
                 self.hwnd,
@@ -714,6 +720,8 @@ impl Island {
         self.room = room;
         self.wanted = (settings.look, settings.glass_tint);
         self.home.tint = settings.glass_tint;
+        self.home.hwnd = self.hwnd.0 as isize;
+        self.home.apply_settings(settings);
         self.settle_look();
         self.shape = settings.shape;
         self.show_date = settings.show_date;
@@ -783,7 +791,12 @@ impl Island {
             return;
         }
         self.below = below;
-        let x = display.left + ((display.right - display.left) - self.room.0) / 2;
+        let offset_px = (f64::from(self.offset_x) * self.scale).round() as i32;
+        let x = (display.left + ((display.right - display.left) - self.room.0) / 2 + offset_px)
+            .clamp(
+                display.left,
+                (display.right - self.room.0).max(display.left),
+            );
         let order = if on_bar {
             SET_WINDOW_POS_FLAGS(0)
         } else {
@@ -964,10 +977,9 @@ impl Island {
             }
         };
         let mut target = layout::target(state, settings, content);
-        // Home a row of cards taller for each row past the first (`crate::home::rows`).
+        // Ultra-clean Home hub: comfortable height for greeting + 2 main cards + 3-column live strip.
         if state == State::Open && self.page == Kind::Home {
-            target.height +=
-                crate::home::rows_height(self.home_layout().2.len(), layout::PAGE_HEIGHT);
+            target.height += 48.0;
         }
         // The Calendar page as tall as its time row or edit form needs, within the display's top half.
         if state == State::Open && self.page == Kind::Calendar {

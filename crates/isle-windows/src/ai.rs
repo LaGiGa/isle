@@ -684,10 +684,22 @@ pub fn instructions_with_profile(
     // Isle's words in Brazilian Portuguese: the user speaks it; and some requests are spoken (the talk shortcut).
     let spoken = if crate::i18n::portuguese() {
         "\nThe user's Windows is in Brazilian Portuguese: reply in Brazilian Portuguese unless a request is plainly \
-         in another language. Some requests are spoken and written down by Windows' speech recognition: read past \
-         its slips (a misheard word, no punctuation)."
+         in another language. Be genuinely sharp, insightful, proactive and natural — like an executive chief-of-staff \
+         / Jarvis partner, never robotic or generic. For simple commands, confirm concisely in 1 sentence; for open \
+         discussions, ideas, research or strategy, give a thoughtful, well-structured spoken answer (2–4 crisp sentences). \
+         Chain multiple actions in a single turn whenever helpful (e.g. open several apps + arrange windows side-by-side + \
+         start a timer or play music). For YouTube: to search YouTube use open_url with \
+         `https://www.youtube.com/results?search_query=<terms>`; to open/play a specific YouTube video directly, first call \
+         web_search (done false) with `youtube <topic>` to get a real `youtube.com/watch?v=...` URL and then open_url on it. \
+         When the user asks to send a task to Claude or open Claude, use open_app for the \
+         Claude desktop app, or terminal with `claude \"<prompt>\"` when they want Claude Code CLI to execute a coding task. \
+         When the user ends the conversation (e.g. \"por enquanto é só\", \"valeu\", \"obrigado\", \"pode fechar\", \"é isso\"), \
+         reply briefly and warmly and set \"listen\": false so the island closes back to rest. \
+         Some requests are transcribed from voice: read past minor transcription slips."
     } else {
-        "\nSome requests are spoken and written down by Windows' speech recognition: read past its slips."
+        "\nBe genuinely sharp, insightful, proactive and natural. Chain multiple actions whenever helpful. \
+         When the user ends the conversation, reply briefly and set \"listen\": false. \
+         Some requests are transcribed from voice: read past minor transcription slips."
     };
     // Unless the desktop's side says so itself.
     let switches = if crate::desk::ACTIONS.contains(&"dnd") {

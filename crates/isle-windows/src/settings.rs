@@ -289,8 +289,21 @@ pub struct Settings {
     pub email_app_password: String,
     /// Continuous wake-word listening on the microphone.
     pub voice_wake_word: bool,
-    /// Speak assistant replies aloud via Windows TTS.
+    /// Speak assistant replies aloud via TTS (Gemini Neural Jarvis voice or Windows Speech).
     pub voice_tts: bool,
+    /// Selected TTS voice: "Charon" (Jarvis grave), "Fenrir" (profundo), "Orus" (executivo), "Kore" (feminina), or "windows" (offline).
+    pub voice_tts_voice: String,
+    /// Ultra-clean compact voice bar (Gemini Live style: glowing orb + waveform, no chat transcript box).
+    pub voice_compact_bar: bool,
+    /// Horizontal offset of the island from screen center in CSS px (negative = left, positive = right).
+    pub island_offset_x: i32,
+    /// Home screen customizable widgets.
+    pub home_show_meeting: bool,
+    pub home_show_reminders: bool,
+    pub home_show_notifications: bool,
+    pub home_show_weather: bool,
+    pub home_show_finance: bool,
+    pub home_show_media: bool,
     /// Optional separate Whisper-compatible STT endpoint (empty = uses `{voice_api_url}/audio/transcriptions`).
     pub voice_stt_url: String,
     /// Whisper STT model name (default: "whisper-large-v3-turbo" for Groq).
@@ -426,6 +439,15 @@ impl Default for Settings {
             email_app_password: String::new(),
             voice_wake_word: false,
             voice_tts: true,
+            voice_tts_voice: "Charon".into(),
+            voice_compact_bar: true,
+            island_offset_x: 0,
+            home_show_meeting: true,
+            home_show_reminders: true,
+            home_show_notifications: false,
+            home_show_weather: true,
+            home_show_finance: true,
+            home_show_media: true,
             voice_stt_url: String::new(),
             voice_stt_model: "whisper-large-v3-turbo".into(),
             google_calendar_ics_url: String::new(),

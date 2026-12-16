@@ -201,9 +201,25 @@ fn language() -> String {
 }
 
 impl App {
-    /// The talk shortcut pressed: the assistant opens listening; listening already, it stops.
+    /// The talk shortcut or island voice button pressed: uses our Gemini/Whisper speech service
+    /// when a Custom API is configured (never falling back to broken Windows Speech), otherwise Windows Speech.
     pub(in crate::win) fn assistant_talk(&mut self) {
         if self.island.hidden || !self.assistant_usable() {
+            return;
+        }
+        if self.settings.api_ready() {
+            if self.speech.active_listening {
+                self.speech.cancel_listen();
+                if self.island.state == State::Voice {
+                    self.island.voice.start_typing("");
+                    self.refit();
+                }
+            } else if !self.island.voice.phase().working() {
+                if self.island.state != State::Voice {
+                    self.assistant_open();
+                }
+                self.speech.listen_once();
+            }
             return;
         }
         if let Some(listening) = self.assistant.listening.as_ref() {
