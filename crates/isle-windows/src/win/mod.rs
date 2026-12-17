@@ -2310,7 +2310,8 @@ impl App {
         let language = next.language != self.settings.language;
         let links = next.calendar_links != self.settings.calendar_links;
         let memory_changed = next.user_memory != self.settings.user_memory
-            || next.user_memory_file != self.settings.user_memory_file;
+            || next.user_memory_file != self.settings.user_memory_file
+            || next.learned_memories != self.settings.learned_memories;
         let before = std::mem::replace(&mut self.settings, next);
         if memory_changed {
             self.assistant.drop_conversation(false);

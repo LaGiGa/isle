@@ -6,6 +6,23 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.16] - 2026-12-16
+
+### Windows
+
+#### Added
+- **Jarvis 2.0 ("Second Brain")**:
+  - **Auto-learning permanent memory** (`save_memory` / `forget_memory`): learns rules, preferences, and project facts automatically during voice conversations and stores them locally in `settings.json` + `%APPDATA%\Isle\memory.md` (with live viewer/editor in **Isle Studio**).
+  - **Self-evolving Skills system** (`list_skills`, `read_skill`, `create_skill`): discovers installed skills in `%USERPROFILE%\.agents\skills` and `%APPDATA%\Isle\skills`, reads `SKILL.md` instructions on demand, and lets the assistant create/upgrade new skills on its own.
+  - **Full Windows Automation mode** (`run_powershell`, `kill_process`, `create_folder`, `write_file`): execute real PowerShell commands, terminate running tasks/processes, and scaffold project folders/files by voice (toggleable in **Isle Studio**).
+  - **Live voice self-configuration** (`update_settings`): change Isle's color, name, voice, personality, morning routine, horizontal position, or Home widgets directly by voice.
+
+#### Fixed
+- **Instant local barge-in (<150 ms)**: speaking over Jarvis while TTS is playing immediately cuts audio locally (`SND_PURGE`, zero network wait) and captures your interruption or new command.
+- **Voice pill never disappears mid-speech**: `CLOSE_TIMER` now defers while TTS is speaking or the microphone is actively listening.
+- **100% locked Brazilian Portuguese (PT-BR)**: removed the old "English to English" rule so English technical terms never cause the assistant to switch languages unexpectedly.
+- **~2s faster voice turns**: persistent TLS Keep-Alive HTTP agents across STT, Chat, and TTS plus calibrated 950 ms active pause and concise spoken replies.
+
 ## [1.8.15] - 2026-12-16
 
 ### Windows

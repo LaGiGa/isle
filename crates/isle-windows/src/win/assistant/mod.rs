@@ -1266,9 +1266,12 @@ impl App {
         }
         match id {
             CLOSE_TIMER if self.island.state == State::Voice => {
-                // Not while the pointer rests on it: it goes once the pointer leaves.
-                if self.island.voice.pointer_on && !self.island.voice.typing() {
-                    self.close_later(1200);
+                // Never close the voice pill while TTS is still speaking, the mic is listening, or pointer hovers it.
+                if super::speech::is_speaking()
+                    || self.speech.active_listening
+                    || (self.island.voice.pointer_on && !self.island.voice.typing())
+                {
+                    self.close_later(1500);
                 } else if !self.island.voice.typing() {
                     self.assistant_close();
                 }

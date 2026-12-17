@@ -11,7 +11,7 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use windows::Media::SpeechSynthesis::SpeechSynthesizer;
@@ -43,13 +43,11 @@ const NUM_BUFFERS: usize = 4;
 /// Energy threshold (RMS normalized 0.0..1.0) to detect speech vs background room noise.
 const SPEECH_RMS_THRESHOLD: f32 = 0.005;
 /// Higher RMS threshold used while TTS is speaking (barge-in) so speaker echo is ignored while user voice interrupts.
-const BARGE_IN_RMS_THRESHOLD: f32 = 0.018;
-/// Silence after speech that ends a barge-in interrupt check (450ms for snappy "Jarvis, parar").
-const SILENCE_END_BARGE_MS: u64 = 450;
-/// Silence after speech that ends an active voice command (1.6s — lets you pause naturally to breathe/think).
-const SILENCE_END_ACTIVE_MS: u64 = 1600;
-/// Silence after speech that ends a background wake-word utterance (1.1s — captures full command in one breath).
-const SILENCE_END_WAKE_MS: u64 = 1100;
+const BARGE_IN_RMS_THRESHOLD: f32 = 0.015;
+/// Silence after speech that ends an active voice command (950ms — snappy response without cutting mid-sentence).
+const SILENCE_END_ACTIVE_MS: u64 = 950;
+/// Silence after speech that ends a background wake-word utterance (850ms — fast wake + command capture).
+const SILENCE_END_WAKE_MS: u64 = 850;
 /// Maximum single utterance duration for active commands (s).
 const MAX_UTTERANCE_S: u64 = 25;
 /// Maximum capture window when listening in background for the wake word (s).
@@ -59,8 +57,25 @@ const PREROLL_CHUNKS: usize = 4;
 /// Minimum active speech chunks required to send audio to STT (200 ms).
 const MIN_SPEECH_CHUNKS: usize = 2;
 
-/// Global flag set while TTS is speaking so the wake-word listener pauses and never hears itself.
+/// Global flag set while TTS is speaking so the island stays open and barge-in can interrupt instantly.
 static SPEAKING: AtomicBool = AtomicBool::new(false);
+/// Persistent HTTP client with TLS keep-alive for STT & TTS (~1s faster per voice turn).
+static HTTP_AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+
+fn http_agent() -> &'static ureq::Agent {
+    HTTP_AGENT.get_or_init(|| {
+        ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(20)))
+            .http_status_as_error(false)
+            .build()
+            .new_agent()
+    })
+}
+
+/// True while TTS audio is currently playing.
+pub fn is_speaking() -> bool {
+    SPEAKING.load(Ordering::Relaxed)
+}
 /// Latest microphone RMS level (0.0..1.0 stored as f32 bits) for animating the island glow.
 static MIC_LEVEL: AtomicU32 = AtomicU32::new(0);
 
@@ -331,19 +346,28 @@ fn mic_worker(
         }
 
         if config.wake_enabled {
-            // While TTS is speaking, listen in barge-in mode (higher RMS threshold) ONLY for stop commands
-            // like "Jarvis, parar" / "silêncio" / "pode parar" so the user can interrupt mid-sentence!
+            // While TTS is speaking, monitor in instant local barge-in mode:
+            // the moment the user speaks over Jarvis for 200ms, audio is cut IMMEDIATELY in <150ms (0ms network!).
+            // We then finish recording what the user said: if it's "parar"/"silêncio", stay silent;
+            // if it's a new request, send it right away!
             if SPEAKING.load(Ordering::Relaxed) {
-                if let Ok(Some(wav)) = record_barge_in(&cancel)
-                    && SPEAKING.load(Ordering::Relaxed)
-                    && let Ok(text) = transcribe_wav(&config, &wav)
-                    && (is_stop_with_wake(&text, &config.assistant_name) || is_stop_command(&text))
-                {
-                    SPEAKING.store(false, Ordering::Relaxed);
-                    unsafe {
-                        let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+                if let Ok(Some(wav)) = record_barge_in(&cancel) {
+                    if let Ok(text) = transcribe_wav(&config, &wav) {
+                        let cleaned = text.trim().to_owned();
+                        if cleaned.is_empty()
+                            || is_stop_with_wake(&cleaned, &config.assistant_name)
+                            || is_stop_command(&cleaned)
+                        {
+                            push_event(hwnd_raw, &events, Event::StopNow);
+                        } else {
+                            let cmd = match_wake_word(&cleaned, &config.assistant_name)
+                                .filter(|r| !r.is_empty())
+                                .unwrap_or(cleaned);
+                            push_event(hwnd_raw, &events, Event::Command(cmd));
+                        }
+                    } else {
+                        push_event(hwnd_raw, &events, Event::StopNow);
                     }
-                    push_event(hwnd_raw, &events, Event::StopNow);
                 }
                 continue;
             }
@@ -683,8 +707,11 @@ fn record_barge_in(cancel: &AtomicBool) -> Result<Option<Vec<u8>>, String> {
     let mut pcm: Vec<u8> = Vec::with_capacity(SAMPLE_RATE as usize * 2 * 3);
     let mut next_idx = 0usize;
 
+    let mut interrupted = false;
+    let mut consecutive_loud = 0usize;
+
     loop {
-        if cancel.load(Ordering::Relaxed) || !SPEAKING.load(Ordering::Relaxed) {
+        if cancel.load(Ordering::Relaxed) || (!interrupted && !SPEAKING.load(Ordering::Relaxed)) {
             break;
         }
         let hdr = &mut headers[next_idx];
@@ -696,24 +723,43 @@ fn record_barge_in(cancel: &AtomicBool) -> Result<Option<Vec<u8>>, String> {
         let chunk = &raw_bufs[next_idx][..recorded];
         let rms = compute_rms(chunk);
 
-        if rms >= BARGE_IN_RMS_THRESHOLD {
-            if !speech_started {
-                speech_started = true;
-                speech_started_at = Instant::now();
-                for prev in preroll.drain(..) {
-                    pcm.extend_from_slice(&prev);
+        if !interrupted {
+            if rms >= BARGE_IN_RMS_THRESHOLD {
+                consecutive_loud += 1;
+                if consecutive_loud >= 2 {
+                    // Instant local barge-in (<150ms, zero network wait!): cut TTS audio immediately!
+                    interrupted = true;
+                    speech_started = true;
+                    speech_started_at = Instant::now();
+                    speech_chunks = consecutive_loud;
+                    last_voice = Instant::now();
+                    SPEAKING.store(false, Ordering::Relaxed);
+                    unsafe {
+                        let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+                    }
+                    for prev in preroll.drain(..) {
+                        pcm.extend_from_slice(&prev);
+                    }
+                    pcm.extend_from_slice(chunk);
+                } else {
+                    if preroll.len() >= PREROLL_CHUNKS {
+                        preroll.pop_front();
+                    }
+                    preroll.push_back(chunk.to_vec());
                 }
+            } else {
+                consecutive_loud = 0;
+                if preroll.len() >= PREROLL_CHUNKS {
+                    preroll.pop_front();
+                }
+                preroll.push_back(chunk.to_vec());
             }
-            speech_chunks += 1;
-            last_voice = Instant::now();
-        }
-        if speech_started {
-            pcm.extend_from_slice(chunk);
         } else {
-            if preroll.len() >= PREROLL_CHUNKS {
-                preroll.pop_front();
+            if rms >= SPEECH_RMS_THRESHOLD {
+                speech_chunks += 1;
+                last_voice = Instant::now();
             }
-            preroll.push_back(chunk.to_vec());
+            pcm.extend_from_slice(chunk);
         }
 
         hdr.dwFlags &= !WHDR_DONE;
@@ -723,9 +769,9 @@ fn record_barge_in(cancel: &AtomicBool) -> Result<Option<Vec<u8>>, String> {
         }
         next_idx = (next_idx + 1) % NUM_BUFFERS;
 
-        if speech_started
-            && (last_voice.elapsed() >= Duration::from_millis(SILENCE_END_BARGE_MS)
-                || speech_started_at.elapsed() >= Duration::from_millis(2200))
+        if interrupted
+            && (last_voice.elapsed() >= Duration::from_millis(SILENCE_END_ACTIVE_MS)
+                || speech_started_at.elapsed() >= Duration::from_secs(8))
         {
             break;
         }
@@ -1227,12 +1273,7 @@ fn transcribe_gemini(config: &Config, wav: &[u8]) -> Result<String, String> {
             "thinkingConfig": { "thinkingBudget": 0 }
         }
     });
-    let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .build()
-        .new_agent();
-    let mut resp = agent
+    let mut resp = http_agent()
         .post(&url)
         .header("Content-Type", "application/json")
         .send_json(&payload)
@@ -1277,18 +1318,12 @@ fn synthesize_gemini_tts(api_key: &str, voice: &str, text: &str) -> Result<(), (
             }
         }
     });
-    let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(18)))
-        .http_status_as_error(false)
-        .build()
-        .new_agent();
-
     let mut body_opt = None;
     for model in ["gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"] {
         let url = format!(
             "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         );
-        if let Ok(mut resp) = agent
+        if let Ok(mut resp) = http_agent()
             .post(&url)
             .header("Content-Type", "application/json")
             .send_json(&payload)

@@ -1079,7 +1079,7 @@ impl VoiceView {
         } else if self.phase == Phase::Reply {
             (
                 format!("{} falando…", self.assistant_name),
-                "Conversa por voz ativa".to_owned(),
+                "Fale por cima ou clique pra parar".to_owned(),
             )
         } else {
             (

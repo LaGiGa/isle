@@ -518,6 +518,16 @@ impl App {
             }
             "send_whatsapp" => self.act_send_whatsapp(action),
             "send_email" => self.act_send_email(action),
+            "save_memory" => self.act_save_memory(action),
+            "forget_memory" => self.act_forget_memory(action),
+            "update_settings" => self.act_update_settings(action),
+            "list_skills" => self.act_list_skills(),
+            "read_skill" => self.act_read_skill(action),
+            "create_skill" => self.act_create_skill(action),
+            "create_folder" => self.act_create_folder(action, places),
+            "write_file" => self.act_write_file(action, places),
+            "kill_process" => self.act_kill_process(action),
+            "run_powershell" => self.act_run_powershell(action),
             ai::WRITE => {
                 let words = action["text"].as_str().unwrap_or_default();
                 if words.trim().is_empty() {
@@ -661,6 +671,387 @@ $smtp.Send($msg)
             done(format!("opened email draft to {to} ({addr})"))
         } else {
             failed("could not open default email app")
+        }
+    }
+
+    /// `save_memory`: permanently stores a learned rule/fact in Settings (`learned_memories`) and `%APPDATA%\Isle\memory.md`.
+    fn act_save_memory(&mut self, action: &Value) -> Outcome {
+        let fact = action["fact"]
+            .as_str()
+            .or_else(|| action["text"].as_str())
+            .unwrap_or_default()
+            .trim();
+        if fact.is_empty() {
+            return failed("save_memory requires a non-empty fact");
+        }
+        let mut next = self.settings.clone();
+        if !next
+            .learned_memories
+            .iter()
+            .any(|m| m.trim().eq_ignore_ascii_case(fact))
+        {
+            next.learned_memories.push(fact.to_owned());
+            if next.learned_memories.len() > 80 {
+                let excess = next.learned_memories.len() - 80;
+                next.learned_memories.drain(0..excess);
+            }
+        }
+        let md_path = super::super::paths::roaming().join("memory.md");
+        let md_body = next
+            .learned_memories
+            .iter()
+            .map(|m| format!("- {m}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let _ = std::fs::write(&md_path, format!("# Memória do Assistente\n\n{md_body}\n"));
+        self.adopt(next);
+        done(format!("saved to permanent memory: {fact}"))
+    }
+
+    /// `forget_memory`: removes learned memories containing `query`.
+    fn act_forget_memory(&mut self, action: &Value) -> Outcome {
+        let q = action["query"]
+            .as_str()
+            .or_else(|| action["fact"].as_str())
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase();
+        if q.is_empty() {
+            return failed("forget_memory requires a query");
+        }
+        let mut next = self.settings.clone();
+        let before = next.learned_memories.len();
+        next.learned_memories
+            .retain(|m| !m.to_lowercase().contains(&q));
+        let removed = before - next.learned_memories.len();
+        if removed == 0 {
+            return failed(format!("no saved memory matched \u{201c}{q}\u{201d}"));
+        }
+        self.adopt(next);
+        done(format!("removed {removed} saved memory item(s)"))
+    }
+
+    /// `update_settings`: updates Isle's own appearance, voice, name, morning routine or Home widgets live by voice.
+    fn act_update_settings(&mut self, action: &Value) -> Outcome {
+        let mut next = self.settings.clone();
+        let mut changed = Vec::new();
+        if let Some(color) = action["bot_color"].as_str().map(str::trim)
+            && !color.is_empty()
+        {
+            let mapped = match color.to_lowercase().as_str() {
+                "amarelo" | "laranja" | "coral" | "vermelho" | "orange" | "yellow" => "coral",
+                "azul" | "cobalto" | "blue" | "cobalt" => "cobalt",
+                "roxo" | "violeta" | "lilas" | "lilás" | "purple" | "violet" => "violet",
+                "verde" | "menta" | "green" | "mint" => "mint",
+                "branco" | "classico" | "clássico" | "white" | "cloud" => "cloud",
+                _ => color,
+            };
+            next.bot_color = mapped.to_owned();
+            changed.push(format!("cor={mapped}"));
+        }
+        if let Some(name) = action["assistant_name"].as_str().map(str::trim)
+            && !name.is_empty()
+        {
+            next.assistant_name = name.to_owned();
+            changed.push(format!("nome={name}"));
+        }
+        if let Some(pers) = action["assistant_personality"].as_str().map(str::trim)
+            && !pers.is_empty()
+        {
+            next.assistant_personality = pers.to_owned();
+            changed.push(format!("personalidade={pers}"));
+        }
+        if let Some(voice) = action["voice_tts_voice"].as_str().map(str::trim)
+            && !voice.is_empty()
+        {
+            next.voice_tts_voice = voice.to_owned();
+            changed.push(format!("voz={voice}"));
+        }
+        if let Some(city) = action["weather_city"].as_str() {
+            next.weather_city = city.trim().to_owned();
+            changed.push(format!("cidade={}", next.weather_city));
+        }
+        if let Some(ox) = action["island_offset_x"].as_i64() {
+            next.island_offset_x = (ox as i32).clamp(-600, 600);
+            changed.push(format!("posicao_x={}", next.island_offset_x));
+        }
+        if let Some(arr) = action["morning_routine"].as_array() {
+            next.morning_routine = arr
+                .iter()
+                .filter_map(|v| v.as_str().map(|s| s.trim().to_owned()))
+                .filter(|s| !s.is_empty())
+                .collect();
+            changed.push("rotina_bom_dia".into());
+        }
+        for (key, field) in [
+            ("home_show_meeting", &mut next.home_show_meeting),
+            ("home_show_reminders", &mut next.home_show_reminders),
+            ("home_show_notifications", &mut next.home_show_notifications),
+            ("home_show_weather", &mut next.home_show_weather),
+            ("home_show_finance", &mut next.home_show_finance),
+            ("home_show_media", &mut next.home_show_media),
+            ("voice_compact_bar", &mut next.voice_compact_bar),
+        ] {
+            if let Some(b) = action[key].as_bool() {
+                *field = b;
+                changed.push(format!("{key}={b}"));
+            }
+        }
+        if changed.is_empty() {
+            return failed("no supported setting field was provided");
+        }
+        self.adopt(next);
+        done(format!("updated settings live: {}", changed.join(", ")))
+    }
+
+    /// Discovers installed skills from `%APPDATA%\Isle\skills` and `%USERPROFILE%\.agents\skills`.
+    fn skill_roots() -> Vec<std::path::PathBuf> {
+        let mut roots = Vec::new();
+        roots.push(super::super::paths::roaming().join("skills"));
+        if let Ok(home) = std::env::var("USERPROFILE") {
+            roots.push(
+                std::path::PathBuf::from(home)
+                    .join(".agents")
+                    .join("skills"),
+            );
+        }
+        roots
+    }
+
+    fn act_list_skills(&self) -> Outcome {
+        let mut found = Vec::new();
+        for root in Self::skill_roots() {
+            if let Ok(entries) = std::fs::read_dir(&root) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() && path.join("SKILL.md").exists() {
+                        let name = entry.file_name().to_string_lossy().to_string();
+                        if !self.settings.enabled_skills.is_empty()
+                            && !self
+                                .settings
+                                .enabled_skills
+                                .iter()
+                                .any(|s| s.eq_ignore_ascii_case(&name))
+                        {
+                            continue;
+                        }
+                        if !found.contains(&name) {
+                            found.push(name);
+                        }
+                    }
+                }
+            }
+        }
+        found.sort();
+        if found.is_empty() {
+            done("no skills installed yet; you can create one with create_skill")
+        } else {
+            let preview: Vec<String> = found.iter().take(120).cloned().collect();
+            done(format!(
+                "{} skills available (use read_skill {{name}} to load): {}",
+                found.len(),
+                preview.join(", ")
+            ))
+        }
+    }
+
+    fn act_read_skill(&self, action: &Value) -> Outcome {
+        let wanted = action["name"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase();
+        if wanted.is_empty() {
+            return failed("read_skill requires a skill name");
+        }
+        for root in Self::skill_roots() {
+            let direct = root.join(&wanted).join("SKILL.md");
+            if direct.exists()
+                && let Ok(content) = std::fs::read_to_string(&direct)
+            {
+                let snippet: String = content.chars().take(7000).collect();
+                return done(format!("SKILL {wanted}:\n{snippet}"));
+            }
+            if let Ok(entries) = std::fs::read_dir(&root) {
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_lowercase();
+                    if name.contains(&wanted) {
+                        let p = entry.path().join("SKILL.md");
+                        if p.exists()
+                            && let Ok(content) = std::fs::read_to_string(&p)
+                        {
+                            let snippet: String = content.chars().take(7000).collect();
+                            return done(format!("SKILL {name}:\n{snippet}"));
+                        }
+                    }
+                }
+            }
+        }
+        failed(format!(
+            "skill \u{201c}{wanted}\u{201d} not found; call list_skills or create_skill"
+        ))
+    }
+
+    fn act_create_skill(&mut self, action: &Value) -> Outcome {
+        let raw_name = action["name"].as_str().unwrap_or_default().trim();
+        let desc = action["description"].as_str().unwrap_or_default().trim();
+        let body = action["instructions"]
+            .as_str()
+            .or_else(|| action["content"].as_str())
+            .unwrap_or_default()
+            .trim();
+        let slug: String = raw_name
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+            .trim_matches('-')
+            .to_owned();
+        if slug.is_empty() || body.is_empty() {
+            return failed("create_skill requires name and instructions");
+        }
+        let dir = super::super::paths::roaming().join("skills").join(&slug);
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            return failed(format!("could not create skill folder: {e}"));
+        }
+        let desc_clean = if desc.is_empty() { raw_name } else { desc };
+        let md = format!("---\nname: {slug}\ndescription: {desc_clean}\n---\n\n{body}\n");
+        if let Err(e) = std::fs::write(dir.join("SKILL.md"), md) {
+            return failed(format!("could not write SKILL.md: {e}"));
+        }
+        if !self.settings.enabled_skills.is_empty()
+            && !self
+                .settings
+                .enabled_skills
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case(&slug))
+        {
+            let mut next = self.settings.clone();
+            next.enabled_skills.push(slug.clone());
+            self.adopt(next);
+        }
+        done(format!(
+            "created/updated skill \u{201c}{slug}\u{201d} in Isle skills"
+        ))
+    }
+
+    fn act_create_folder(&self, action: &Value, places: &Places) -> Outcome {
+        let raw = action["path"].as_str().unwrap_or_default().trim();
+        if raw.is_empty() {
+            return failed("create_folder requires path");
+        }
+        let path = match files::root(raw, places) {
+            Ok(p) => p,
+            Err(_) => std::path::PathBuf::from(raw),
+        };
+        match std::fs::create_dir_all(&path) {
+            Ok(()) => done(format!("created folder {}", path.display())),
+            Err(e) => failed(format!("could not create folder: {e}")),
+        }
+    }
+
+    fn act_write_file(&self, action: &Value, places: &Places) -> Outcome {
+        let raw = action["path"].as_str().unwrap_or_default().trim();
+        let content = action["content"].as_str().unwrap_or_default();
+        if raw.is_empty() {
+            return failed("write_file requires path");
+        }
+        let path = match files::root(raw, places) {
+            Ok(p) => p,
+            Err(_) => std::path::PathBuf::from(raw),
+        };
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        match std::fs::write(&path, content) {
+            Ok(()) => done(format!(
+                "wrote {} bytes to {}",
+                content.len(),
+                path.display()
+            )),
+            Err(e) => failed(format!("could not write file: {e}")),
+        }
+    }
+
+    fn act_kill_process(&self, action: &Value) -> Outcome {
+        if !self.settings.auto_powershell {
+            return failed("automation mode is off; enable it in Isle Studio → Cérebro & Skills");
+        }
+        let name = action["name"]
+            .as_str()
+            .or_else(|| action["app"].as_str())
+            .unwrap_or_default()
+            .trim()
+            .trim_end_matches(".exe");
+        if name.is_empty() {
+            return failed("kill_process requires process name");
+        }
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let script = format!(
+            "$p = Get-Process -ErrorAction SilentlyContinue | Where-Object {{ $_.ProcessName -like '*{0}*' }}; \
+             if (-not $p) {{ Write-Output 'NOT_FOUND'; exit 1 }}; \
+             $p | Stop-Process -Force -ErrorAction SilentlyContinue; \
+             Write-Output ('STOPPED ' + ($p.Count))",
+            name.replace('\'', "")
+        );
+        let out = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        match out {
+            Ok(res) if res.status.success() => done(format!("terminated process matching {name}")),
+            Ok(res) => {
+                let msg = String::from_utf8_lossy(&res.stdout).trim().to_owned();
+                failed(format!("could not terminate {name}: {msg}"))
+            }
+            Err(e) => failed(format!("failed to run Stop-Process: {e}")),
+        }
+    }
+
+    fn act_run_powershell(&self, action: &Value) -> Outcome {
+        if !self.settings.auto_powershell {
+            return failed("automation mode is off; enable it in Isle Studio → Cérebro & Skills");
+        }
+        let cmd = action["command"].as_str().unwrap_or_default().trim();
+        if cmd.is_empty() {
+            return failed("run_powershell requires command");
+        }
+        let low = cmd.to_lowercase();
+        if low.contains("format-volume")
+            || low.contains("clear-disk")
+            || low.contains("remove-item c:\\")
+            || low.contains("rm -rf /")
+        {
+            return failed("blocked destructive disk command for safety");
+        }
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", cmd])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        match out {
+            Ok(res) => {
+                let stdout = String::from_utf8_lossy(&res.stdout);
+                let stderr = String::from_utf8_lossy(&res.stderr);
+                let combined = if stderr.trim().is_empty() {
+                    stdout.trim().to_owned()
+                } else {
+                    format!("{}\nSTDERR: {}", stdout.trim(), stderr.trim())
+                };
+                let snippet: String = combined.chars().take(2500).collect();
+                if res.status.success() {
+                    if snippet.is_empty() {
+                        done("PowerShell command succeeded (no output)")
+                    } else {
+                        done(snippet)
+                    }
+                } else {
+                    failed(format!("PowerShell failed: {snippet}"))
+                }
+            }
+            Err(e) => failed(format!("could not launch PowerShell: {e}")),
         }
     }
 

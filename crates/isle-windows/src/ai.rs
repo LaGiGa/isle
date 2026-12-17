@@ -361,7 +361,7 @@ pub fn signed_in(provider: Provider, home: &Path, var: impl Fn(&str) -> Option<S
 /// The action kinds the island itself runs, on its own thread (its pages, its lists, the sound, the user's files
 /// opened): each tells whether it worked. `desk::ACTIONS` are run beside them, `think::FILE_TOOLS` and
 /// `desk::TOOLS` only look, and `run` is offered first.
-pub const ACTIONS: [&str; 20] = [
+pub const ACTIONS: [&str; 30] = [
     "open_url",
     "media",
     "focus",
@@ -382,6 +382,16 @@ pub const ACTIONS: [&str; 20] = [
     "notifications",
     "send_whatsapp",
     "send_email",
+    "save_memory",
+    "forget_memory",
+    "update_settings",
+    "list_skills",
+    "read_skill",
+    "create_skill",
+    "create_folder",
+    "write_file",
+    "kill_process",
+    "run_powershell",
 ];
 
 /// `write` puts its text on the clipboard, for the user to paste: Isle types into no other window.
@@ -726,17 +736,8 @@ pub fn instructions_with_profile(
          Always reply with a valid JSON object matching this exact structure: {{\"say\": \"your reply\", \"actions\": [{{\"type\": \"<action_name>\", ...}}], \"done\": true, \"listen\": true}}.\n\
          CRITICAL: EVERY object inside \"actions\" MUST include a \"type\" field (e.g. {{\"type\": \"open_url\", \"url\": \"https://drive.google.com\"}}, {{\"type\": \"open_app\", \"app\": \"WhatsApp\"}}, {{\"type\": \"web_search\", \"query\": \"dolar hoje\"}}). Never use shorthand like {{\"open_url\": \"...\"}}.\n\
          In voice conversations, keep \"listen\": true whenever you are chatting or might receive a follow-up; set \"listen\": false ONLY when the user says goodbye or explicitly finishes.\n\
-         Reply in the language of each request, whatever came before: English to English (even two words such as \
-         \"open youtube\"), Indonesian to Indonesian, and a mix in the language of most of its words. Be natural, \
-         casual and warm, never stiff or robotic; in Indonesian say \"aku\" and \"kamu\". Talk with the user, not at \
-         them: follow the conversation, remember what was said, engage with their ideas, give your own opinion and \
-         recommendation with the reason when asked what you think.\n\
-         How long `say` is depends on the request. For something done (\"volume 30\", \"ingatkan aku 10 menit \
-         lagi\") or a quick fact: one short sentence. For an explanation, a discussion, research, or what you found \
-         out about a problem: as long as it takes to be really useful, usually 40 to 200 words, up to 300 for \
-         research; never padding. Put the answer or the conclusion first (the panel shows the start, the \
-         conversation shows it whole). You may use short paragraphs, \"- \" lists, **bold** for what matters most \
-         and `code` for commands, paths and names; no headings, tables, links or emoji.\n\
+         ABSOLUTE LANGUAGE RULE: ALWAYS reply 100% in Brazilian Portuguese (PT-BR), even when the user mixes in English technical terms (such as \"Pixel Core\", \"skill\", \"deploy\", \"GitHub\", \"Claude\", \"Antigravity\", \"open YouTube\"). ONLY reply in another language if the user explicitly asks you to speak or translate into that language.\n\
+         Be natural, warm, sharp and concise — like a trusted executive partner / Jarvis. For voice replies, keep `say` crisp (1–3 short spoken sentences) unless the user asks for a deep explanation; never give long walls of spoken text. Talk with the user, follow the conversation, remember what was said, and proactively use `save_memory` whenever the user teaches you a rule, preference, project detail or correction so you evolve over time.\n\
          Be genuinely helpful, the way a capable person would be:\n\
          - Do what is asked with actions instead of describing it; several actions at once when asked.\n\
          - Answer questions directly and correctly: facts, exact maths, advice, explanations, translations.\n\
@@ -760,6 +761,12 @@ pub fn instructions_with_profile(
          - add_event {{date: YYYY-MM-DD, text}}: a calendar event (also created in Google Calendar when connected); put its time in the text, e.g. \"Reunião 09:00\"\n\
          - send_whatsapp {{to, message}}: send a WhatsApp message to a saved contact name (e.g. \"João\") or phone number (with country code, e.g. \"5511999990001\")\n\
          - send_email {{to, subject, body}}: send an email to a saved contact name or email address\n\
+         - save_memory {{fact}}: permanently save a rule, preference, project path, or personal fact you learned from the user (e.g. \"Sempre responder em PT-BR\", \"Projeto Pixel Core fica em ...\"); forget_memory {{query}}: remove saved memories matching query\n\
+         - update_settings {{bot_color, assistant_name, assistant_personality, voice_tts_voice, morning_routine, island_offset_x, home_show_meeting, home_show_reminders, home_show_notifications, home_show_weather, home_show_finance, home_show_media, weather_city}}: change Isle's own appearance, voice, color (cloud|cobalt|violet|mint|coral), name, morning routine (list of calendar|weather|finance|notifications|music) or widgets live by voice!\n\
+         - list_skills: list all installed skills (from .agents/skills and Isle's own skills) with done false; read_skill {{name}}: load a skill's full SKILL.md instructions (done false) before applying it; create_skill {{name, description, instructions}}: create or upgrade a reusable SKILL.md so your capabilities grow over time!\n\
+         - create_folder {{path}}: create a folder (and parents) on Windows; write_file {{path, content}}: create or write a text/code/markdown file on Windows\n\
+         - kill_process {{name}}: immediately terminate a running Windows app/process (e.g. \"Discord\", \"chrome\", \"notepad\")\n\
+         - run_powershell {{command}}: execute a PowerShell command directly on Windows and receive its stdout/stderr (use done false when you need to inspect its output before answering)\n\
          - remind {{minutes, text}}: a reminder shown that many minutes from now (a week at most); cancel_reminder \
          {{id}} cancels one\n\
          - remove_event {{id}}: deletes a calendar event of Isle's own\n\

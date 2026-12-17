@@ -277,6 +277,12 @@ pub struct Settings {
     pub user_memory: String,
     /// Optional path to a local `.md` file synced automatically into the assistant's context memory.
     pub user_memory_file: String,
+    /// Auto-learned rules, preferences, and facts saved automatically by the assistant during conversations.
+    pub learned_memories: Vec<String>,
+    /// Allow full Windows automation (`run_powershell`, `kill_process`, `create_folder`, `write_file`).
+    pub auto_powershell: bool,
+    /// Enabled skill names from `%USERPROFILE%\.agents\skills` and `%APPDATA%\Isle\skills` (empty = all available).
+    pub enabled_skills: Vec<String>,
     /// Response tone: "amigo" (warm/friendly), "direto" (short/concise), "formal" (executive).
     pub assistant_personality: String,
     /// City for live weather queries (empty = auto-detect by IP).
@@ -433,6 +439,9 @@ impl Default for Settings {
             user_name: String::new(),
             user_memory: String::new(),
             user_memory_file: String::new(),
+            learned_memories: Vec::new(),
+            auto_powershell: true,
+            enabled_skills: Vec::new(),
             assistant_personality: "amigo".into(),
             weather_city: String::new(),
             morning_routine: ["calendar", "weather", "finance"]
@@ -511,6 +520,18 @@ impl Settings {
             if !trimmed.is_empty() {
                 parts.push(trimmed.to_owned());
             }
+        }
+        if !self.learned_memories.is_empty() {
+            let mut block = String::from("## Regras & Memórias Aprendidas com o Usuário\n");
+            for item in &self.learned_memories {
+                let t = item.trim();
+                if !t.is_empty() {
+                    block.push_str("- ");
+                    block.push_str(t);
+                    block.push('\n');
+                }
+            }
+            parts.push(block);
         }
         let combined = parts.join("\n\n");
         if combined.chars().count() > MAX_CHARS {

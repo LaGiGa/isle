@@ -323,6 +323,22 @@
           <label class="lbl">Ou sincronizar automaticamente de um arquivo .md no PC (opcional)</label>
           <input type="text" id="f-user-memory-file" placeholder="Ex: C:\Users\laerc\Documents\meu-perfil.md" oninput="saveSoon()">
         </div>
+        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+          <div style="font-weight:600;margin-bottom:4px">🌱 Memórias Aprendidas Automaticamente</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px">O Jarvis salva aqui sozinho as regras e fatos que você ensina conversando (ex: "sempre responda em PT-BR", "o Pixel Core fica em...").</div>
+          <div id="learned-mem-list"></div>
+          <div class="flex" style="margin-top:8px">
+            <input type="text" id="new-learned-mem" placeholder="Ou ensine uma regra fixa aqui..." style="flex:1">
+            <button class="btn sm primary" onclick="addLearnedMem()">+ Ensinar</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+          <div>
+            <div style="font-weight:600">⚡ Modo Automação Total (PowerShell, Processos &amp; Skills)</div>
+            <div style="font-size:12px;color:var(--muted)">Permite ao Jarvis executar comandos PowerShell, finalizar tarefas/processos, criar pastas/arquivos e criar/usar Skills (.md) automaticamente.</div>
+          </div>
+          <input type="checkbox" id="f-auto-ps" onchange="saveNow()">
+        </div>
       </div>
     </section>
 
@@ -640,6 +656,36 @@ function clearMemoryMd() {
   document.getElementById('mem-msg').textContent = '';
   saveNow();
 }
+function renderLearnedMems() {
+  const list = Array.isArray(cfg.learned_memories) ? cfg.learned_memories : [];
+  const el = document.getElementById('learned-mem-list');
+  if (!el) return;
+  if (!list.length) {
+    el.innerHTML = '<div style="font-size:12px;color:var(--muted)">Nenhuma regra aprendida ainda — basta conversar com o Jarvis e ensinar!</div>';
+    return;
+  }
+  el.innerHTML = list.map((m, i) =>
+    '<div class="flex" style="justify-content:space-between;background:rgba(255,255,255,.04);padding:7px 10px;border-radius:8px;margin-bottom:6px;font-size:12px">' +
+    '<span>• ' + esc(m) + '</span>' +
+    '<button class="btn sm" onclick="removeLearnedMem(' + i + ')">✕</button></div>'
+  ).join('');
+}
+function addLearnedMem() {
+  const inp = document.getElementById('new-learned-mem');
+  const v = (inp.value || '').trim();
+  if (!v) return;
+  if (!Array.isArray(cfg.learned_memories)) cfg.learned_memories = [];
+  cfg.learned_memories.push(v);
+  inp.value = '';
+  renderLearnedMems();
+  saveNow();
+}
+function removeLearnedMem(i) {
+  if (!Array.isArray(cfg.learned_memories)) return;
+  cfg.learned_memories.splice(i, 1);
+  renderLearnedMems();
+  saveNow();
+}
 function setOffset(px) {
   document.getElementById('f-offset-x').value = px;
   document.getElementById('offset-val').textContent = (px > 0 ? '+' : '') + px + ' px';
@@ -684,6 +730,8 @@ function fillForm() {
   document.getElementById('f-user-name').value = cfg.user_name || '';
   document.getElementById('f-user-memory').value = cfg.user_memory || '';
   document.getElementById('f-user-memory-file').value = cfg.user_memory_file || '';
+  document.getElementById('f-auto-ps').checked = cfg.auto_powershell !== false;
+  renderLearnedMems();
   updateMemCount();
   document.getElementById('f-bot-name').value = cfg.assistant_name || 'Isle';
   document.getElementById('f-personality').value = cfg.assistant_personality || 'amigo';
@@ -744,6 +792,7 @@ function collectForm() {
   cfg.user_name = document.getElementById('f-user-name').value.trim();
   cfg.user_memory = document.getElementById('f-user-memory').value;
   cfg.user_memory_file = document.getElementById('f-user-memory-file').value.trim();
+  cfg.auto_powershell = document.getElementById('f-auto-ps').checked;
   cfg.assistant_name = document.getElementById('f-bot-name').value.trim() || 'Isle';
   cfg.assistant_personality = document.getElementById('f-personality').value;
   cfg.weather_city = document.getElementById('f-city').value.trim();

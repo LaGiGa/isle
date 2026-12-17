@@ -4,6 +4,7 @@
 //! OpenAI-compatible HTTP API engine (Groq, xAI Grok, OpenAI, OpenRouter, Gemini OpenAI endpoint, Ollama, etc.).
 //! Maintains the conversation history in memory and calls `{base_url}/chat/completions` via `ureq`.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use isle_assistant::answer::{self, Answer};
@@ -17,6 +18,19 @@ use super::engine::{Engine, Out};
 const MAX_HISTORY: usize = 30;
 /// HTTP timeout for a single LLM completion.
 const HTTP_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// Persistent HTTP agent with TLS Keep-Alive for fast LLM turns.
+static API_AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+
+fn api_agent() -> &'static ureq::Agent {
+    API_AGENT.get_or_init(|| {
+        ureq::Agent::config_builder()
+            .timeout_global(Some(HTTP_TIMEOUT))
+            .http_status_as_error(false)
+            .build()
+            .new_agent()
+    })
+}
 
 /// Configuration for an OpenAI-compatible endpoint.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -95,13 +109,7 @@ impl Api {
             body["response_format"] = json!({ "type": "json_object" });
         }
 
-        let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(HTTP_TIMEOUT))
-            .http_status_as_error(false)
-            .build()
-            .new_agent();
-
-        let mut req = agent
+        let mut req = api_agent()
             .post(&endpoint)
             .header("Content-Type", "application/json")
             .header("Accept", "application/json");
@@ -249,9 +257,14 @@ fn normalize_actions(actions: &mut [Value]) {
                         "open_url" => "url",
                         "open_app" | "close_app" => "app",
                         "web_search" | "play_music" => "query",
-                        "check" | "terminal" | "run" | "media" | "focus" | "window" => "command",
+                        "check" | "terminal" | "run" | "run_powershell" | "media" | "focus"
+                        | "window" => "command",
                         "add_task" | "add_event" | "remind" => "text",
-                        "open_folder" | "open_file" | "reveal_file" | "list_folder" => "path",
+                        "save_memory" => "fact",
+                        "forget_memory" => "query",
+                        "read_skill" | "kill_process" => "name",
+                        "open_folder" | "open_file" | "reveal_file" | "list_folder"
+                        | "create_folder" => "path",
                         "settings" => "panel",
                         "find_apps" | "find_files" => "terms",
                         "volume" | "brightness" => "level",
