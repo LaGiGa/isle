@@ -6,6 +6,15 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.8.17] - 2026-12-16
+
+### Windows
+
+#### Fixed
+- **Deadlock / infinite "Jarvis pensando..." freeze on `save_memory`**: calling `save_memory` triggered `App::adopt`, which previously dropped the active AI conversation mid-turn and left the island permanently stuck on "Pensando...". Now the session only resets when idle.
+- **Guaranteed <25 ms audio stop on Windows 11 (barge-in & Stop button)**: switched TTS playback from blocking `SND_SYNC` (which ignored cross-thread `SND_PURGE` on Windows 11 drivers) to `SND_ASYNC` with a 25 ms same-thread `STOP_AUDIO` poll (`play_wav_interruptible`) and lowered `BARGE_IN_RMS_THRESHOLD` to `0.011`.
+- **100% Portuguese (PT-BR) lock**: reinforced PT-BR directly on every user turn in `api.rs` so the model never slips back into English on the first turn.
+
 ## [1.8.16] - 2026-12-16
 
 ### Windows

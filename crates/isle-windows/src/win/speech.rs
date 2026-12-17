@@ -18,7 +18,7 @@ use windows::Media::SpeechSynthesis::SpeechSynthesizer;
 use windows::Storage::Streams::{Buffer, DataReader, InputStreamOptions};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Media::Audio::{
-    HWAVEIN, PlaySoundW, SND_MEMORY, SND_NODEFAULT, SND_PURGE, SND_SYNC, WAVE_FORMAT_PCM,
+    HWAVEIN, PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT, SND_PURGE, WAVE_FORMAT_PCM,
     WAVE_MAPPER, WAVEFORMATEX, WAVEHDR, WHDR_DONE, waveInAddBuffer, waveInClose, waveInOpen,
     waveInPrepareHeader, waveInReset, waveInStart, waveInStop, waveInUnprepareHeader,
 };
@@ -43,7 +43,7 @@ const NUM_BUFFERS: usize = 4;
 /// Energy threshold (RMS normalized 0.0..1.0) to detect speech vs background room noise.
 const SPEECH_RMS_THRESHOLD: f32 = 0.005;
 /// Higher RMS threshold used while TTS is speaking (barge-in) so speaker echo is ignored while user voice interrupts.
-const BARGE_IN_RMS_THRESHOLD: f32 = 0.015;
+const BARGE_IN_RMS_THRESHOLD: f32 = 0.011;
 /// Silence after speech that ends an active voice command (950ms — snappy response without cutting mid-sentence).
 const SILENCE_END_ACTIVE_MS: u64 = 950;
 /// Silence after speech that ends a background wake-word utterance (850ms — fast wake + command capture).
@@ -59,6 +59,8 @@ const MIN_SPEECH_CHUNKS: usize = 2;
 
 /// Global flag set while TTS is speaking so the island stays open and barge-in can interrupt instantly.
 static SPEAKING: AtomicBool = AtomicBool::new(false);
+/// Atomic stop signal polled every 25ms on the TTS thread itself so `PlaySoundW(NULL, SND_PURGE)` ALWAYS cuts audio in <25ms.
+static STOP_AUDIO: AtomicBool = AtomicBool::new(false);
 /// Persistent HTTP client with TLS keep-alive for STT & TTS (~1s faster per voice turn).
 static HTTP_AGENT: OnceLock<ureq::Agent> = OnceLock::new();
 
@@ -241,8 +243,9 @@ impl Service {
         let _ = self.tts_tx.send(Cmd::Speak(cleaned));
     }
 
-    /// Immediately stops any ongoing TTS playback.
+    /// Immediately stops any ongoing TTS playback (<25ms guaranteed on the TTS thread).
     pub fn stop_speaking(&self) {
+        STOP_AUDIO.store(true, Ordering::Relaxed);
         SPEAKING.store(false, Ordering::Relaxed);
         unsafe {
             let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
@@ -727,12 +730,13 @@ fn record_barge_in(cancel: &AtomicBool) -> Result<Option<Vec<u8>>, String> {
             if rms >= BARGE_IN_RMS_THRESHOLD {
                 consecutive_loud += 1;
                 if consecutive_loud >= 2 {
-                    // Instant local barge-in (<150ms, zero network wait!): cut TTS audio immediately!
+                    // Instant local barge-in (<25ms, zero network wait!): signal TTS thread to purge audio immediately!
                     interrupted = true;
                     speech_started = true;
                     speech_started_at = Instant::now();
                     speech_chunks = consecutive_loud;
                     last_voice = Instant::now();
+                    STOP_AUDIO.store(true, Ordering::Relaxed);
                     SPEAKING.store(false, Ordering::Relaxed);
                     unsafe {
                         let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
@@ -1175,18 +1179,23 @@ fn tts_worker(
         match cmd {
             Cmd::Update(new_cfg) => config = new_cfg,
             Cmd::Speak(text) => {
+                STOP_AUDIO.store(false, Ordering::Relaxed);
                 SPEAKING.store(true, Ordering::Relaxed);
                 let played_neural = config.is_gemini()
                     && !config.api_key.is_empty()
                     && !config.tts_voice.eq_ignore_ascii_case("windows")
                     && synthesize_gemini_tts(&config.api_key, &config.tts_voice, &text).is_ok();
-                if !played_neural {
+                if !played_neural && !STOP_AUDIO.load(Ordering::Relaxed) {
                     let _ = synthesize_and_play(&text, &config.language);
                 }
+                let was_stopped = STOP_AUDIO.swap(false, Ordering::Relaxed);
                 SPEAKING.store(false, Ordering::Relaxed);
-                push_event(hwnd_raw, &events, Event::TtsFinished);
+                if !was_stopped {
+                    push_event(hwnd_raw, &events, Event::TtsFinished);
+                }
             }
             Cmd::StopSpeak => {
+                STOP_AUDIO.store(true, Ordering::Relaxed);
                 SPEAKING.store(false, Ordering::Relaxed);
                 unsafe {
                     let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
@@ -1239,16 +1248,41 @@ fn synthesize_and_play(text: &str, language: &str) -> Result<(), ()> {
     let reader = DataReader::FromBuffer(&filled).map_err(|_| ())?;
     reader.ReadBytes(&mut wav_bytes).map_err(|_| ())?;
 
-    // Play the synthesized WAV synchronously on this dedicated TTS thread; StopSpeak cancels it with SND_PURGE.
+    play_wav_interruptible(&wav_bytes);
+    Ok(())
+}
+
+/// Plays a RIFF WAV buffer asynchronously on the calling (TTS) thread while polling `STOP_AUDIO` every 25 ms,
+/// so `PlaySoundW(NULL, SND_PURGE)` executes on the SAME thread and cuts audio in <25 ms reliably on Windows 11.
+fn play_wav_interruptible(wav: &[u8]) {
+    if wav.len() < 44 || STOP_AUDIO.load(Ordering::Relaxed) {
+        return;
+    }
+    let byte_rate = u32::from_le_bytes([wav[28], wav[29], wav[30], wav[31]]).max(16_000);
+    let data_bytes = wav.len().saturating_sub(44) as u64;
+    let duration_ms = ((data_bytes * 1000) / u64::from(byte_rate)).clamp(200, 60_000);
     unsafe {
         let _ = PlaySoundW(
-            PCWSTR(wav_bytes.as_ptr() as *const u16),
+            PCWSTR(wav.as_ptr() as *const u16),
             None,
-            SND_MEMORY | SND_SYNC | SND_NODEFAULT,
+            SND_MEMORY | SND_ASYNC | SND_NODEFAULT,
         );
     }
-    let _ = wav_bytes.as_ptr() as *const c_void;
-    Ok(())
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_millis(duration_ms + 120) {
+        if STOP_AUDIO.load(Ordering::Relaxed) {
+            unsafe {
+                let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+            }
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    // Keep `wav` alive until playback finishes, then purge cleanly so the pointer is never read after drop.
+    unsafe {
+        let _ = PlaySoundW(PCWSTR::null(), None, SND_PURGE);
+    }
+    let _ = wav.as_ptr() as *const c_void;
 }
 
 /// Transcribes WAV audio natively using Google Gemini 2.5 Flash (multimodal audio input, no Whisper needed).
@@ -1349,14 +1383,7 @@ fn synthesize_gemini_tts(api_key: &str, voice: &str, text: &str) -> Result<(), (
         // Gemini TTS returns raw 24 kHz 16-bit signed mono PCM.
         encode_wav_rate(&pcm, 24_000)
     };
-    unsafe {
-        let _ = PlaySoundW(
-            PCWSTR(wav.as_ptr() as *const u16),
-            None,
-            SND_MEMORY | SND_SYNC | SND_NODEFAULT,
-        );
-    }
-    let _ = wav.as_ptr() as *const c_void;
+    play_wav_interruptible(&wav);
     Ok(())
 }
 

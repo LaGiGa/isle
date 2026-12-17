@@ -2313,7 +2313,8 @@ impl App {
             || next.user_memory_file != self.settings.user_memory_file
             || next.learned_memories != self.settings.learned_memories;
         let before = std::mem::replace(&mut self.settings, next);
-        if memory_changed {
+        // Only reset the AI session when idle — NEVER kill an active request mid-turn (e.g. when `save_memory` runs!).
+        if memory_changed && !self.island.voice.phase().working() {
             self.assistant.drop_conversation(false);
         }
         if language {

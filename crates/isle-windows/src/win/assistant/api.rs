@@ -165,9 +165,14 @@ impl Api {
 
 impl Engine for Api {
     fn ask(&mut self, prompt: &str, out: &Out) -> Result<Answer, String> {
+        let content_prompt = if crate::i18n::portuguese() {
+            format!("[Responda SEMPRE em Português do Brasil (PT-BR), nunca em inglês]\n{prompt}")
+        } else {
+            prompt.to_owned()
+        };
         self.messages.push(json!({
             "role": "user",
-            "content": prompt,
+            "content": content_prompt,
         }));
         self.trim_history();
 
